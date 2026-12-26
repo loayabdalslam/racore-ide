@@ -1456,11 +1456,23 @@ html.theme-light .provider-icon-mono {
 
 /* Light theme surface & text overrides */
 html.theme-light {
+  --text-inverse: #ffffff;
   --bg-hover: rgba(0, 0, 0, 0.05);
   --bg-active: rgba(0, 0, 0, 0.09);
   --bg-selection: rgba(37, 99, 235, 0.14);
   --bg-tab-inactive: #f0f0f3;
   --bg-tab-active: #ffffff;
+}
+
+html.theme-light .codex-new-btn,
+html.theme-light .send-btn {
+  background: #18181b;
+  color: #ffffff;
+}
+
+html.theme-light .send-btn:disabled {
+  background: #d4d4d8;
+  color: #71717a;
 }
 
 html.theme-light .command-center-pill,
