@@ -241,3 +241,54 @@ export interface PendingPermissionRequest {
   command?: string;
   resolve: (allowed: boolean, rememberWorkspace: boolean) => void;
 }
+
+export interface FactorySpec {
+  id: string;
+  title: string;
+  description: string;
+  acceptanceCriteria: string[];
+  autonomyLevel: "level3" | "level4" | "level5";
+  status: "queued" | "planning" | "building" | "verifying" | "passed" | "failed" | "shipped";
+  createdAt: string;
+}
+
+export interface HoldoutScenario {
+  id: string;
+  name: string;
+  description: string;
+  checkCommand: string;
+  lastStatus?: "passed" | "failed" | null;
+  lastOutput?: string | null;
+  lastDurationMs?: number | null;
+}
+
+export interface FactoryRunStage {
+  stage: string;
+  status: "pending" | "running" | "passed" | "failed";
+  summary: string;
+  durationMs: number;
+}
+
+export interface FactoryRun {
+  id: string;
+  specId: string;
+  specTitle: string;
+  startedAt: string;
+  status: string;
+  satisfactionScore: number;
+  stages: FactoryRunStage[];
+}
+
+export interface FactoryState {
+  specs: FactorySpec[];
+  scenarios: HoldoutScenario[];
+  runs: FactoryRun[];
+  storageDir: string;
+}
+
+export interface ScenarioRunResult {
+  passed: boolean;
+  exitCode: number;
+  output: string;
+  durationMs: number;
+}

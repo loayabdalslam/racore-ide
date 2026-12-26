@@ -7,6 +7,7 @@ import {
   Puzzle,
   Settings,
   Terminal,
+  Factory,
 } from "lucide-react";
 import { useIdeStore } from "../store/useIdeStore";
 
@@ -14,6 +15,8 @@ export function ActivityBar() {
   const {
     sidebarOpen,
     sidebarView,
+    appMode,
+    setAppMode,
     toggleSidebar,
     toggleBottomPanel,
     setSettingsOpen,
@@ -74,6 +77,13 @@ export function ActivityBar() {
           title="Skills Marketplace"
         >
           <Puzzle size={19} strokeWidth={1.6} />
+        </button>
+        <button
+          className={`activity-btn ${appMode === "factory" ? "active" : ""}`}
+          onClick={() => setAppMode("factory")}
+          title="Software Factory (Specs · Holdout Scenarios · Gate)"
+        >
+          <Factory size={19} strokeWidth={1.6} />
         </button>
       </div>
 

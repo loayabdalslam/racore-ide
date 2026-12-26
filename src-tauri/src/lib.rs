@@ -1,5 +1,6 @@
 mod ai;
 mod canvas;
+mod factory;
 mod fs_ops;
 mod git_ops;
 mod sessions;
@@ -53,6 +54,9 @@ pub fn run() {
             skills::create_custom_skill,
             updater::check_github_update,
             watcher::poll_workspace_changes,
+            factory::load_factory_state,
+            factory::save_factory_state,
+            factory::run_factory_scenario,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Racore++ IDE");
