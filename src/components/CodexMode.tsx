@@ -63,6 +63,9 @@ export function CodexMode() {
     aiLoading,
     aiMode,
     aiConfig,
+    providerModels,
+    fetchModelsForProfile,
+    updateAiProfile,
     pinnedProjects,
     togglePinProject,
     setAiMode,
@@ -96,8 +99,15 @@ export function CodexMode() {
   const [previewUrl, setPreviewUrl] = useState("http://localhost:1420");
   const [previewInput, setPreviewInput] = useState("http://localhost:1420");
   const [iframeKey, setIframeKey] = useState(0);
+  const [fetchingModels, setFetchingModels] = useState(false);
 
   const endRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (aiConfig.activeProfileId && !providerModels[aiConfig.activeProfileId]) {
+      fetchModelsForProfile(aiConfig.activeProfileId).catch(() => {});
+    }
+  }, [aiConfig.activeProfileId]);
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -635,7 +645,7 @@ export function CodexMode() {
                   </select>
                 </div>
 
-                <div className="rolx-select-box" style={{ padding: "3px 8px", maxWidth: 280 }}>
+                <div className="rolx-select-box" style={{ padding: "3px 8px", maxWidth: 220 }}>
                   <ProviderIcon
                     name={`${activeProfile?.name ?? ""} ${activeProfile?.model ?? ""} ${activeProfile?.command ?? ""}`}
                     size={13}
@@ -644,15 +654,54 @@ export function CodexMode() {
                     className="rolx-select"
                     value={aiConfig.activeProfileId}
                     onChange={(e) => setActiveAiProfile(e.target.value)}
+                    title="Select Provider"
                   >
                     {aiConfig.profiles.map((p) => (
                       <option key={p.id} value={p.id}>
-                        {p.name}
-                        {p.model && p.model !== "acp" ? ` · ${p.model}` : ""} ({p.kind.toUpperCase()})
+                        {p.name} ({p.kind.toUpperCase()})
                       </option>
                     ))}
                   </select>
                 </div>
+
+                {/* Dynamic Model Picker + Live Fetch Button */}
+                {activeProfile && (
+                  <div className="rolx-select-box" style={{ padding: "3px 8px", maxWidth: 230 }}>
+                    <select
+                      className="rolx-select"
+                      value={activeProfile.model}
+                      onChange={(e) =>
+                        updateAiProfile({ ...activeProfile, model: e.target.value })
+                      }
+                      title="Select Model"
+                    >
+                      {Array.from(
+                        new Set([
+                          activeProfile.model,
+                          ...(providerModels[activeProfile.id] ?? []),
+                        ])
+                      )
+                        .filter(Boolean)
+                        .map((m) => (
+                          <option key={m} value={m}>
+                            {m}
+                          </option>
+                        ))}
+                    </select>
+                    <button
+                      className="icon-btn"
+                      style={{ width: 18, height: 18 }}
+                      onClick={async () => {
+                        setFetchingModels(true);
+                        await fetchModelsForProfile(activeProfile.id).catch(() => {});
+                        setFetchingModels(false);
+                      }}
+                      title="Fetch all available models from provider"
+                    >
+                      <RotateCw size={11} className={fetchingModels ? "spin" : ""} />
+                    </button>
+                  </div>
+                )}
               </div>
               <button
                 className="send-btn"

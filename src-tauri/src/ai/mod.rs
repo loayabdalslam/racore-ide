@@ -198,6 +198,60 @@ pub async fn fetch_local_models(base_url: String) -> Result<Vec<String>, String>
 }
 
 #[tauri::command]
+pub async fn fetch_provider_models(profile: AiBackendProfile) -> Result<Vec<String>, String> {
+    match profile.kind.as_str() {
+        "local" => {
+            if let Ok(m) = api_client::list_ollama_models(&profile.base_url).await {
+                if !m.is_empty() {
+                    return Ok(m);
+                }
+            }
+            api_client::list_openai_models(&profile.base_url, &profile.api_key).await
+        }
+        "api" => {
+            if profile.protocol == "anthropic" {
+                api_client::list_anthropic_models(&profile.base_url, &profile.api_key).await
+            } else {
+                api_client::list_openai_models(&profile.base_url, &profile.api_key).await
+            }
+        }
+        _ => {
+            let hint = format!("{} {} {}", profile.name, profile.command, profile.id).to_lowercase();
+            if hint.contains("antigravity") || hint.contains("gemini") || hint.contains("agy") {
+                Ok(vec![
+                    "gemini-2.5-pro".to_string(),
+                    "gemini-2.5-flash".to_string(),
+                    "claude-sonnet-4".to_string(),
+                    "claude-opus-4".to_string(),
+                ])
+            } else if hint.contains("codex") {
+                Ok(vec![
+                    "gpt-5-codex".to_string(),
+                    "gpt-4.1".to_string(),
+                    "o4-mini".to_string(),
+                    "o3".to_string(),
+                ])
+            } else if hint.contains("claude") {
+                Ok(vec![
+                    "claude-sonnet-4".to_string(),
+                    "claude-opus-4".to_string(),
+                    "claude-3-7-sonnet".to_string(),
+                    "claude-3-5-haiku".to_string(),
+                ])
+            } else if hint.contains("goose") {
+                Ok(vec![
+                    "goose-default".to_string(),
+                    "claude-sonnet-4".to_string(),
+                    "gpt-4.1".to_string(),
+                ])
+            } else {
+                Ok(vec![profile.model.clone()])
+            }
+        }
+    }
+}
+
+#[tauri::command]
 pub async fn test_acp_connection(
     command: String,
     args: Vec<String>,

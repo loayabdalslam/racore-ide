@@ -96,6 +96,9 @@ export function AiPane() {
     tabs,
     activeTabPath,
     aiConfig,
+    providerModels,
+    fetchModelsForProfile,
+    updateAiProfile,
     aiMode,
     aiMessages,
     aiLoading,
@@ -109,9 +112,19 @@ export function AiPane() {
 
   const [prompt, setPrompt] = useState("");
   const [includeFile, setIncludeFile] = useState(true);
+  const [fetchingModels, setFetchingModels] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   const activeTab = tabs.find((t) => t.path === activeTabPath);
+  const activeProfile =
+    aiConfig.profiles.find((p) => p.id === aiConfig.activeProfileId) ??
+    aiConfig.profiles[0];
+
+  useEffect(() => {
+    if (aiConfig.activeProfileId && !providerModels[aiConfig.activeProfileId]) {
+      fetchModelsForProfile(aiConfig.activeProfileId).catch(() => {});
+    }
+  }, [aiConfig.activeProfileId]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -265,15 +278,52 @@ export function AiPane() {
                 className="ai-pill-select"
                 value={aiConfig.activeProfileId}
                 onChange={(e) => setActiveAiProfile(e.target.value)}
-                title="Select AI Backend (API / Local / CLI / ACP)"
+                title="Select AI Provider"
               >
                 {aiConfig.profiles.map((p) => (
                   <option key={p.id} value={p.id}>
-                    {p.name}
-                    {p.model && p.model !== "acp" ? ` · ${p.model}` : ""} ({p.kind.toUpperCase()})
+                    {p.name} ({p.kind.toUpperCase()})
                   </option>
                 ))}
               </select>
+              {activeProfile && (
+                <div style={{ display: "inline-flex", alignItems: "center", gap: 3 }}>
+                  <select
+                    className="ai-pill-select"
+                    style={{ maxWidth: 150 }}
+                    value={activeProfile.model}
+                    onChange={(e) =>
+                      updateAiProfile({ ...activeProfile, model: e.target.value })
+                    }
+                    title="Select Model"
+                  >
+                    {Array.from(
+                      new Set([
+                        activeProfile.model,
+                        ...(providerModels[activeProfile.id] ?? []),
+                      ])
+                    )
+                      .filter(Boolean)
+                      .map((m) => (
+                        <option key={m} value={m}>
+                          {m}
+                        </option>
+                      ))}
+                  </select>
+                  <button
+                    className="icon-btn"
+                    style={{ width: 20, height: 20 }}
+                    onClick={async () => {
+                      setFetchingModels(true);
+                      await fetchModelsForProfile(activeProfile.id).catch(() => {});
+                      setFetchingModels(false);
+                    }}
+                    title="Fetch models from provider"
+                  >
+                    <Loader2 size={11} className={fetchingModels ? "spin" : ""} />
+                  </button>
+                </div>
+              )}
             </div>
 
             <button

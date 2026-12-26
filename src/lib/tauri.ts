@@ -292,6 +292,11 @@ export async function fetchLocalModels(baseUrl: string): Promise<string[]> {
   return invoke<string[]>("fetch_local_models", { baseUrl });
 }
 
+export async function fetchProviderModels(profile: AiBackendProfile): Promise<string[]> {
+  if (!isTauri()) return [profile.model || "default"];
+  return invoke<string[]>("fetch_provider_models", { profile });
+}
+
 export async function testAcpConnection(params: {
   command: string;
   args: string[];

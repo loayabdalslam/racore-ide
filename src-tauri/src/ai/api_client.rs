@@ -243,3 +243,67 @@ pub async fn list_ollama_models(base_url: &str) -> Result<Vec<String>, String> {
     }
     Ok(models)
 }
+
+pub async fn list_openai_models(base_url: &str, api_key: &str) -> Result<Vec<String>, String> {
+    let client = reqwest::Client::new();
+    let trimmed = base_url.trim_end_matches('/');
+    let url = if trimmed.ends_with("/models") {
+        trimmed.to_string()
+    } else {
+        format!("{}/models", trimmed)
+    };
+    let mut req = client.get(&url).timeout(std::time::Duration::from_secs(8));
+    if !api_key.trim().is_empty() {
+        req = req.bearer_auth(api_key.trim());
+    }
+    let resp = req
+        .send()
+        .await
+        .map_err(|e| format!("Could not fetch models from {}: {}", url, e))?;
+    if !resp.status().is_success() {
+        return Err(format!("HTTP {} from {}", resp.status(), url));
+    }
+    let val: Value = resp.json().await.map_err(|e| e.to_string())?;
+    let mut models = Vec::new();
+    if let Some(arr) = val["data"].as_array() {
+        for item in arr {
+            if let Some(id) = item["id"].as_str() {
+                models.push(id.to_string());
+            }
+        }
+    }
+    models.sort();
+    models.truncate(120);
+    Ok(models)
+}
+
+pub async fn list_anthropic_models(base_url: &str, api_key: &str) -> Result<Vec<String>, String> {
+    if api_key.trim().is_empty() {
+        return Ok(vec![
+            "claude-sonnet-4-20250514".to_string(),
+            "claude-opus-4-20250514".to_string(),
+            "claude-3-7-sonnet-20250219".to_string(),
+            "claude-3-5-haiku-20241022".to_string(),
+        ]);
+    }
+    let client = reqwest::Client::new();
+    let url = format!("{}/models", base_url.trim_end_matches('/'));
+    let resp = client
+        .get(&url)
+        .header("x-api-key", api_key.trim())
+        .header("anthropic-version", "2023-06-01")
+        .timeout(std::time::Duration::from_secs(8))
+        .send()
+        .await
+        .map_err(|e| e.to_string())?;
+    let val: Value = resp.json().await.map_err(|e| e.to_string())?;
+    let mut models = Vec::new();
+    if let Some(arr) = val["data"].as_array() {
+        for item in arr {
+            if let Some(id) = item["id"].as_str() {
+                models.push(id.to_string());
+            }
+        }
+    }
+    Ok(models)
+}

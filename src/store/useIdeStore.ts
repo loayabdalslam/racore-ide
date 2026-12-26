@@ -42,6 +42,7 @@ interface IdeState {
   terminalMode: "command" | "agentic";
   aiConfig: AiConfig;
   detectedCliAgents: DetectedCliAgent[];
+  providerModels: Record<string, string[]>;
   aiMode: AiMode;
   aiMessages: ChatMessage[];
   aiLoading: boolean;
@@ -81,6 +82,7 @@ interface IdeState {
   clearTerminal: () => void;
   setAiMode: (mode: AiMode) => void;
   setActiveAiProfile: (profileId: string) => Promise<void>;
+  fetchModelsForProfile: (profileId?: string) => Promise<string[]>;
   updateAiProfile: (profile: AiBackendProfile) => Promise<void>;
   addAiProfile: (profile: AiBackendProfile) => Promise<void>;
   removeAiProfile: (profileId: string) => Promise<void>;
@@ -149,6 +151,7 @@ export const useIdeStore = create<IdeState>((set, get) => ({
   terminalMode: loadStored<"command" | "agentic">("racore_terminal_mode", "command"),
   aiConfig: api.DEFAULT_AI_CONFIG,
   detectedCliAgents: [],
+  providerModels: {},
   aiMode: "agent",
   aiMessages: [],
   aiLoading: false,
@@ -389,6 +392,22 @@ export const useIdeStore = create<IdeState>((set, get) => ({
     const next = { ...get().aiConfig, activeProfileId: profileId };
     set({ aiConfig: next });
     await api.saveAiConfig(next);
+    if (!get().providerModels[profileId]) {
+      get().fetchModelsForProfile(profileId).catch(() => {});
+    }
+  },
+
+  fetchModelsForProfile: async (profileId?: string) => {
+    const pid = profileId ?? get().aiConfig.activeProfileId;
+    const profile = get().aiConfig.profiles.find((p) => p.id === pid);
+    if (!profile) return [];
+    const models = await api.fetchProviderModels(profile).catch(() => []);
+    if (models.length > 0) {
+      set((s) => ({
+        providerModels: { ...s.providerModels, [pid]: models },
+      }));
+    }
+    return models;
   },
 
   updateAiProfile: async (profile: AiBackendProfile) => {
