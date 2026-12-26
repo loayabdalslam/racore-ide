@@ -10,12 +10,14 @@ import { CommandPalette } from "./components/CommandPalette";
 import { InlineEditModal } from "./components/InlineEditModal";
 import { SettingsModal } from "./components/SettingsModal";
 import { PermissionModal } from "./components/PermissionModal";
+import { CodexMode } from "./components/CodexMode";
 import { pollWorkspaceChanges } from "./lib/tauri";
 import { useIdeStore } from "./store/useIdeStore";
 
 export default function App() {
   const {
     workspaceRoot,
+    appMode,
     sidebarOpen,
     bottomPanelOpen,
     aiPaneOpen,
@@ -23,6 +25,7 @@ export default function App() {
     toggleSidebar,
     toggleAiPane,
     toggleBottomPanel,
+    toggleAppMode,
     saveActiveTab,
     setCommandPaletteMode,
     setInlineEditOpen,
@@ -93,6 +96,9 @@ export default function App() {
       } else if (key === "e" && e.shiftKey) {
         e.preventDefault();
         toggleSidebar("explorer");
+      } else if (key === "m" && e.shiftKey) {
+        e.preventDefault();
+        toggleAppMode();
       }
     };
 
@@ -104,6 +110,7 @@ export default function App() {
     setInlineEditOpen,
     setSettingsOpen,
     toggleAiPane,
+    toggleAppMode,
     toggleBottomPanel,
     toggleSidebar,
   ]);
@@ -111,15 +118,19 @@ export default function App() {
   return (
     <div className="ide-shell">
       <TitleBar />
-      <main className="ide-main">
-        <ActivityBar />
-        {sidebarOpen && <Sidebar />}
-        <div className="center-column">
-          <EditorArea />
-          {bottomPanelOpen && <BottomPanel />}
-        </div>
-        {aiPaneOpen && <AiPane />}
-      </main>
+      {appMode === "codex" ? (
+        <CodexMode />
+      ) : (
+        <main className="ide-main">
+          <ActivityBar />
+          {sidebarOpen && <Sidebar />}
+          <div className="center-column">
+            <EditorArea />
+            {bottomPanelOpen && <BottomPanel />}
+          </div>
+          {aiPaneOpen && <AiPane />}
+        </main>
+      )}
       <StatusBar />
 
       <CommandPalette />

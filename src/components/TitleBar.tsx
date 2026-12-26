@@ -29,6 +29,8 @@ export function TitleBar() {
     openWorkspaceFolder,
     saveActiveTab,
     setSettingsOpen,
+    appMode,
+    setAppMode,
   } = useIdeStore();
 
   const folderName = workspaceRoot
@@ -102,6 +104,20 @@ export function TitleBar() {
       </div>
 
       <div className="titlebar-right">
+        <div className="mode-switcher" title="Duality Mode (Ctrl+Shift+M)">
+          <button
+            className={`mode-pill ${appMode === "ide" ? "active" : ""}`}
+            onClick={() => setAppMode("ide")}
+          >
+            IDE
+          </button>
+          <button
+            className={`mode-pill ${appMode === "codex" ? "active" : ""}`}
+            onClick={() => setAppMode("codex")}
+          >
+            Codex
+          </button>
+        </div>
         <div className="layout-toggles">
           <button
             className={`icon-btn ${sidebarOpen ? "active" : ""}`}

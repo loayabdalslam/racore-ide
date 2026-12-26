@@ -1244,3 +1244,204 @@ button {
 .spin {
   animation: spin 1s linear infinite;
 }
+
+/* Duality Mode Switcher in Titlebar */
+.mode-switcher {
+  display: inline-flex;
+  align-items: center;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-pill);
+  padding: 2px;
+  margin-right: 8px;
+}
+
+.mode-pill {
+  padding: 2px 9px;
+  border-radius: var(--radius-pill);
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-muted);
+  transition: background 0.12s, color 0.12s;
+}
+.mode-pill:hover {
+  color: var(--text-primary);
+}
+.mode-pill.active {
+  background: var(--accent-blue);
+  color: #fff;
+}
+
+/* Codex Mode (ChatGPT Codex-style: sessions left, wide chat right) */
+.codex-shell {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--bg-editor);
+}
+
+.codex-sidebar {
+  width: 270px;
+  min-width: 220px;
+  background: var(--bg-sidebar);
+  border-right: 1px solid var(--border-subtle);
+  padding: 12px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.codex-new-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  width: 100%;
+  padding: 8px 12px;
+  border-radius: var(--radius-md);
+  background: var(--text-primary);
+  color: var(--text-inverse);
+  font-size: 12.5px;
+  font-weight: 600;
+  transition: opacity 0.12s;
+}
+.codex-new-btn:hover {
+  opacity: 0.9;
+}
+
+.codex-session-list {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.codex-session-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 9px;
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: background 0.1s, color 0.1s;
+}
+.codex-session-item:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+.codex-session-item.active {
+  background: var(--bg-active);
+  color: var(--text-primary);
+}
+
+.codex-session-title {
+  font-size: 12.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.codex-session-meta {
+  font-size: 10.5px;
+  color: var(--text-muted);
+}
+
+.codex-sidebar-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  border-top: 1px solid var(--border-subtle);
+  padding-top: 10px;
+}
+
+.codex-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: var(--bg-editor);
+}
+
+.codex-header {
+  height: 44px;
+  padding: 0 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--border-subtle);
+  flex-shrink: 0;
+}
+
+.codex-messages-wrap {
+  flex: 1;
+  overflow-y: auto;
+  padding: 24px 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  user-select: text;
+}
+
+.codex-empty {
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 32px;
+}
+
+.codex-messages {
+  width: 100%;
+  max-width: 780px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.codex-msg-user {
+  align-self: flex-end;
+  max-width: 78%;
+  background: var(--bg-card-user);
+  border: 1px solid var(--border-default);
+  border-radius: 14px;
+  padding: 11px 15px;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--text-primary);
+}
+
+.codex-msg-assistant {
+  align-self: flex-start;
+  width: 100%;
+  font-size: 13.5px;
+  color: var(--text-primary);
+}
+
+.codex-composer-wrap {
+  padding: 12px 20px 20px;
+  display: flex;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.codex-composer {
+  width: 100%;
+  max-width: 780px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-default);
+  border-radius: 14px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+}
+.codex-composer:focus-within {
+  border-color: var(--border-strong);
+}

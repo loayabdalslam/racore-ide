@@ -49,6 +49,7 @@ interface IdeState {
   followLiveFiles: boolean;
   themeId: string;
   githubRepo: string;
+  appMode: "ide" | "codex";
   permissionPolicy: PermissionPolicy;
   pendingPermission: PendingPermissionRequest | null;
   commandPaletteMode: "files" | "commands" | null;
@@ -91,6 +92,8 @@ interface IdeState {
   handleLiveChanges: (changes: LiveFileChange[]) => Promise<void>;
   setTheme: (themeId: string) => void;
   setGithubRepo: (repo: string) => void;
+  setAppMode: (mode: "ide" | "codex") => void;
+  toggleAppMode: () => void;
   updatePermissionPolicy: (patch: Partial<PermissionPolicy>) => void;
   requestPermission: (title: string, description: string, command?: string) => Promise<boolean>;
   answerPermission: (allowed: boolean, rememberWorkspace: boolean) => void;
@@ -145,6 +148,7 @@ export const useIdeStore = create<IdeState>((set, get) => ({
   followLiveFiles: true,
   themeId: loadStored("racore_theme", "cursor-dark-modern"),
   githubRepo: loadStored("racore_github_repo", "loayabdalslam/racore-ide"),
+  appMode: loadStored<"ide" | "codex">("racore_app_mode", "ide"),
   permissionPolicy: loadStored("racore_permissions", defaultPolicy),
   pendingPermission: null,
   commandPaletteMode: null,
@@ -624,6 +628,16 @@ export const useIdeStore = create<IdeState>((set, get) => ({
   setGithubRepo: (repo: string) => {
     localStorage.setItem("racore_github_repo", JSON.stringify(repo));
     set({ githubRepo: repo });
+  },
+
+  setAppMode: (mode: "ide" | "codex") => {
+    localStorage.setItem("racore_app_mode", JSON.stringify(mode));
+    set({ appMode: mode });
+  },
+
+  toggleAppMode: () => {
+    const next = get().appMode === "ide" ? "codex" : "ide";
+    get().setAppMode(next);
   },
 
   updatePermissionPolicy: (patch: Partial<PermissionPolicy>) => {
