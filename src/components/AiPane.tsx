@@ -13,6 +13,7 @@ import {
 import { useIdeStore } from "../store/useIdeStore";
 import type { AiMode } from "../types/ide";
 import { StreamDetails } from "./StreamDetails";
+import { MarkdownRenderer } from "./MarkdownRenderer";
 
 interface CodeSegment {
   type: "text" | "code";
@@ -185,25 +186,11 @@ export function AiPane() {
                     </div>
                   )}
                   <StreamDetails msg={msg} />
-                  {parseMessageContent(msg.content).map((seg, idx) =>
-                    seg.type === "code" ? (
-                      <CodeBlock
-                        key={idx}
-                        lang={seg.lang || "text"}
-                        content={seg.content}
-                        canApply={Boolean(activeTab)}
-                        onApply={() => applyCodeToActiveTab(seg.content)}
-                      />
-                    ) : (
-                      <div
-                        key={idx}
-                        dir="auto"
-                        style={{ whiteSpace: "pre-wrap", wordBreak: "break-word", textAlign: "start" }}
-                      >
-                        {seg.content}
-                      </div>
-                    )
-                  )}
+                  <MarkdownRenderer
+                    content={msg.content}
+                    canApply={Boolean(activeTab)}
+                    onApply={(code) => applyCodeToActiveTab(code)}
+                  />
                 </div>
               )}
             </div>

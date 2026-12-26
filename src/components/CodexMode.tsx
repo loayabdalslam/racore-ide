@@ -16,6 +16,7 @@ import { RacoreLogo } from "../lib/icons";
 import { useIdeStore } from "../store/useIdeStore";
 import type { AiMode } from "../types/ide";
 import { StreamDetails } from "./StreamDetails";
+import { MarkdownRenderer } from "./MarkdownRenderer";
 
 interface CodeSegment {
   type: "text" | "code";
@@ -246,15 +247,7 @@ export function CodexMode() {
                   {msg.role === "user" ? (
                     <div dir="auto" style={{ whiteSpace: "pre-wrap", textAlign: "start" }}>{msg.content}</div>
                   ) : (
-                    parseContent(msg.content).map((seg, i) =>
-                      seg.type === "code" ? (
-                        <CodexCodeBlock key={i} lang={seg.lang || "text"} content={seg.content} />
-                      ) : (
-                        <div key={i} dir="auto" style={{ whiteSpace: "pre-wrap", lineHeight: 1.65, textAlign: "start" }}>
-                          {seg.content}
-                        </div>
-                      )
-                    )
+                    <MarkdownRenderer content={msg.content} />
                   )}
                 </div>
               ))}
