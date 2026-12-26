@@ -102,7 +102,8 @@ export async function searchInWorkspace(
 }
 
 export async function getGitSummary(root: string): Promise<GitSummary> {
-  if (!isTauri()) return { isRepo: false, branch: "", changes: [] };
+  if (!isTauri())
+    return { isRepo: false, branch: "", changes: [], stagedChanges: [], commits: [] };
   return invoke<GitSummary>("get_git_summary", { root });
 }
 
@@ -112,6 +113,43 @@ export async function getGitDiff(
 ): Promise<string> {
   if (!isTauri()) return "";
   return invoke<string>("get_git_diff", { root, filePath: filePath ?? null });
+}
+
+export async function gitStageFile(root: string, filePath: string): Promise<void> {
+  return invoke("git_stage_file", { root, filePath });
+}
+
+export async function gitUnstageFile(root: string, filePath: string): Promise<void> {
+  return invoke("git_unstage_file", { root, filePath });
+}
+
+export async function gitStageAll(root: string): Promise<void> {
+  return invoke("git_stage_all", { root });
+}
+
+export async function gitUnstageAll(root: string): Promise<void> {
+  return invoke("git_unstage_all", { root });
+}
+
+export async function gitDiscardFile(root: string, filePath: string): Promise<void> {
+  return invoke("git_discard_file", { root, filePath });
+}
+
+export async function gitCommit(root: string, message: string): Promise<string> {
+  return invoke("git_commit", { root, message });
+}
+
+export async function gitSync(root: string, action: "pull" | "push"): Promise<string> {
+  return invoke("git_sync", { root, action });
+}
+
+export async function analyzeRepoCanvas(root: string) {
+  if (!isTauri()) {
+    return { root, totalFiles: 0, totalLines: 0, nodes: [], edges: [] };
+  }
+  return invoke<import("../types/ide").RepoCanvasData>("analyze_repo_canvas", {
+    root,
+  });
 }
 
 export async function runTerminalCommand(

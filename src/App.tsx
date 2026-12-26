@@ -11,6 +11,7 @@ import { InlineEditModal } from "./components/InlineEditModal";
 import { SettingsModal } from "./components/SettingsModal";
 import { PermissionModal } from "./components/PermissionModal";
 import { CodexMode } from "./components/CodexMode";
+import { CanvasMode } from "./components/CanvasMode";
 import { pollWorkspaceChanges } from "./lib/tauri";
 import { useIdeStore } from "./store/useIdeStore";
 
@@ -120,6 +121,8 @@ export default function App() {
       <TitleBar />
       {appMode === "codex" ? (
         <CodexMode />
+      ) : appMode === "canvas" ? (
+        <CanvasMode />
       ) : (
         <main className="ide-main">
           <ActivityBar />

@@ -17,6 +17,7 @@ import { AgentBadgeIcon, FileIcon } from "../lib/icons";
 import { searchInWorkspace } from "../lib/tauri";
 import { useIdeStore } from "../store/useIdeStore";
 import type { FileNode, SearchMatch } from "../types/ide";
+import { GitPanel } from "./GitPanel";
 
 function TreeItem({ node, depth }: { node: FileNode; depth: number }) {
   const [expanded, setExpanded] = useState(depth < 1);
@@ -311,60 +312,7 @@ export function Sidebar() {
           </>
         )}
 
-        {sidebarView === "git" && (
-          <div style={{ padding: "8px 12px" }}>
-            {!gitSummary.isRepo ? (
-              <div className="sidebar-empty" style={{ padding: "8px 0" }}>
-                Not a git repository.
-              </div>
-            ) : (
-              <>
-                <div
-                  style={{
-                    fontSize: 11.5,
-                    color: "var(--text-secondary)",
-                    marginBottom: 10,
-                  }}
-                >
-                  Branch:{" "}
-                  <strong style={{ color: "var(--text-primary)" }}>
-                    {gitSummary.branch}
-                  </strong>
-                </div>
-                {gitSummary.changes.length === 0 ? (
-                  <div style={{ fontSize: 12, color: "var(--text-muted)" }}>
-                    Working tree clean.
-                  </div>
-                ) : (
-                  gitSummary.changes.map((c) => (
-                    <div
-                      key={c.path}
-                      className="tree-row"
-                      style={{ paddingLeft: 4 }}
-                    >
-                      <span
-                        style={{
-                          fontSize: 10.5,
-                          fontWeight: 700,
-                          width: 18,
-                          color:
-                            c.status.includes("?")
-                              ? "#4ec9b0"
-                              : c.status.includes("D")
-                                ? "#f14c4c"
-                                : "#dcdcaa",
-                        }}
-                      >
-                        {c.status}
-                      </span>
-                      <span className="tree-row-name">{c.path}</span>
-                    </div>
-                  ))
-                )}
-              </>
-            )}
-          </div>
-        )}
+        {sidebarView === "git" && <GitPanel />}
 
         {sidebarView === "sessions" && (
           <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>

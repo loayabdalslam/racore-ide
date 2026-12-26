@@ -22,12 +22,61 @@ export interface FlatFileEntry {
 export interface GitChange {
   status: string;
   path: string;
+  staged?: boolean;
+}
+
+export interface GitCommit {
+  hash: string;
+  shortHash: string;
+  message: string;
+  author: string;
+  date: string;
+  graph: string;
 }
 
 export interface GitSummary {
   isRepo: boolean;
   branch: string;
   changes: GitChange[];
+  stagedChanges: GitChange[];
+  commits: GitCommit[];
+}
+
+export interface ConceptCommit {
+  hash: string;
+  message: string;
+  author: string;
+  date: string;
+}
+
+export interface ConceptNode {
+  id: string;
+  label: string;
+  category: string;
+  path: string;
+  fileCount: number;
+  lineCount: number;
+  files: string[];
+  symbols: string[];
+  testCases: string[];
+  commitCount: number;
+  history: ConceptCommit[];
+  x: number;
+  y: number;
+}
+
+export interface ConceptEdge {
+  from: string;
+  to: string;
+  label: string;
+}
+
+export interface RepoCanvasData {
+  root: string;
+  totalFiles: number;
+  totalLines: number;
+  nodes: ConceptNode[];
+  edges: ConceptEdge[];
 }
 
 export interface TerminalEntry {

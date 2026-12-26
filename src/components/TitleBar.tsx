@@ -117,6 +117,12 @@ export function TitleBar() {
           >
             ROLX
           </button>
+          <button
+            className={`mode-pill ${appMode === "canvas" ? "active" : ""}`}
+            onClick={() => setAppMode("canvas")}
+          >
+            Canvas
+          </button>
         </div>
         <div className="layout-toggles">
           <button

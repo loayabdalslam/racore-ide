@@ -49,7 +49,7 @@ interface IdeState {
   followLiveFiles: boolean;
   themeId: string;
   githubRepo: string;
-  appMode: "ide" | "codex";
+  appMode: "ide" | "codex" | "canvas";
   permissionPolicy: PermissionPolicy;
   pendingPermission: PendingPermissionRequest | null;
   commandPaletteMode: "files" | "commands" | null;
@@ -92,7 +92,7 @@ interface IdeState {
   handleLiveChanges: (changes: LiveFileChange[]) => Promise<void>;
   setTheme: (themeId: string) => void;
   setGithubRepo: (repo: string) => void;
-  setAppMode: (mode: "ide" | "codex") => void;
+  setAppMode: (mode: "ide" | "codex" | "canvas") => void;
   toggleAppMode: () => void;
   updatePermissionPolicy: (patch: Partial<PermissionPolicy>) => void;
   requestPermission: (title: string, description: string, command?: string) => Promise<boolean>;
@@ -124,7 +124,7 @@ export const useIdeStore = create<IdeState>((set, get) => ({
   workspaceRoot: "",
   fileTree: [],
   flatFiles: [],
-  gitSummary: { isRepo: false, branch: "", changes: [] },
+  gitSummary: { isRepo: false, branch: "", changes: [], stagedChanges: [], commits: [] },
   sidebarOpen: true,
   sidebarView: "explorer",
   aiPaneOpen: true,
@@ -186,6 +186,8 @@ export const useIdeStore = create<IdeState>((set, get) => ({
         isRepo: false,
         branch: "",
         changes: [],
+        stagedChanges: [],
+        commits: [],
       })),
     ]);
     set({ fileTree: tree, flatFiles: flat, gitSummary: git });
@@ -635,13 +637,14 @@ export const useIdeStore = create<IdeState>((set, get) => ({
     set({ githubRepo: repo });
   },
 
-  setAppMode: (mode: "ide" | "codex") => {
+  setAppMode: (mode: "ide" | "codex" | "canvas") => {
     localStorage.setItem("racore_app_mode", JSON.stringify(mode));
     set({ appMode: mode });
   },
 
   toggleAppMode: () => {
-    const next = get().appMode === "ide" ? "codex" : "ide";
+    const cur = get().appMode;
+    const next = cur === "ide" ? "codex" : cur === "codex" ? "canvas" : "ide";
     get().setAppMode(next);
   },
 

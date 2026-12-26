@@ -1,4 +1,5 @@
 mod ai;
+mod canvas;
 mod fs_ops;
 mod git_ops;
 mod sessions;
@@ -26,6 +27,14 @@ pub fn run() {
             fs_ops::get_file_size,
             git_ops::get_git_summary,
             git_ops::get_git_diff,
+            git_ops::git_stage_file,
+            git_ops::git_unstage_file,
+            git_ops::git_stage_all,
+            git_ops::git_unstage_all,
+            git_ops::git_discard_file,
+            git_ops::git_commit,
+            git_ops::git_sync,
+            canvas::analyze_repo_canvas,
             terminal::run_terminal_command,
             ai::load_ai_config,
             ai::save_ai_config,
