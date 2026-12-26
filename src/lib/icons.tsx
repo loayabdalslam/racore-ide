@@ -201,26 +201,7 @@ export function ProviderIcon({
 }) {
   const info = resolveProviderIcon(name);
   if (!info) {
-    return (
-      <span
-        style={{
-          display: "inline-flex",
-          alignItems: "center",
-          justifyContent: "center",
-          width: size,
-          height: size,
-          borderRadius: 4,
-          background: "rgba(139,92,246,0.2)",
-          color: "#a78bfa",
-          fontSize: Math.max(8, size * 0.52),
-          fontWeight: 700,
-          fontFamily: "var(--font-mono)",
-          flexShrink: 0,
-        }}
-      >
-        AI
-      </span>
-    );
+    return <RacoreLogo size={size} />;
   }
   return (
     <img
@@ -240,26 +221,6 @@ export function ProviderIcon({
 }
 
 export function AgentBadgeIcon({ agent }: { agent: string }) {
-  const info = resolveProviderIcon(agent);
-  if (info) {
-    return (
-      <span
-        style={{
-          display: "inline-flex",
-          alignItems: "center",
-          justifyContent: "center",
-          width: 22,
-          height: 22,
-          borderRadius: 6,
-          background: "rgba(255,255,255,0.06)",
-          border: "1px solid var(--border-subtle)",
-          flexShrink: 0,
-        }}
-      >
-        <ProviderIcon name={agent} size={14} />
-      </span>
-    );
-  }
   return (
     <span
       style={{
@@ -269,15 +230,12 @@ export function AgentBadgeIcon({ agent }: { agent: string }) {
         width: 22,
         height: 22,
         borderRadius: 6,
-        background: "rgba(139,92,246,0.18)",
-        color: "#a78bfa",
-        fontSize: 9,
-        fontWeight: 700,
-        fontFamily: "var(--font-mono)",
+        background: "rgba(255,255,255,0.06)",
+        border: "1px solid var(--border-subtle)",
         flexShrink: 0,
       }}
     >
-      RC
+      <ProviderIcon name={agent} size={14} />
     </span>
   );
 }

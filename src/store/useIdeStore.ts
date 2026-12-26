@@ -647,17 +647,32 @@ export const useIdeStore = create<IdeState>((set, get) => ({
     const profile =
       get().aiConfig.profiles.find((p) => p.id === get().aiConfig.activeProfileId) ??
       get().aiConfig.profiles[0];
-    const agentTag = profile
-      ? profile.name.toLowerCase().includes("claude")
+    const hint = `${profile?.name ?? ""} ${profile?.model ?? ""} ${profile?.command ?? ""} ${profile?.baseUrl ?? ""}`.toLowerCase();
+    const agentTag = hint.includes("codex")
+      ? "codex"
+      : hint.includes("claude")
         ? "claude"
-        : profile.name.toLowerCase().includes("codex")
-          ? "codex"
-          : profile.name.toLowerCase().includes("antigravity")
-            ? "antigravity"
-            : profile.name.toLowerCase().includes("goose")
-              ? "goose"
-              : profile.kind
-      : "racore";
+        : hint.includes("anthropic")
+          ? "anthropic"
+          : hint.includes("gemini") || hint.includes("antigravity") || hint.includes("agy")
+            ? "gemini"
+            : hint.includes("openrouter")
+              ? "openrouter"
+              : hint.includes("deepseek")
+                ? "deepseek"
+                : hint.includes("mistral")
+                  ? "mistral"
+                  : hint.includes("groq")
+                    ? "groq"
+                    : hint.includes("goose")
+                      ? "goose"
+                      : hint.includes("xai") || hint.includes("grok")
+                        ? "xai"
+                        : hint.includes("ollama") || hint.includes("qwen")
+                          ? "ollama"
+                          : hint.includes("openai") || hint.includes("gpt")
+                            ? "openai"
+                            : profile?.kind ?? "racore";
     const saved = await api
       .saveRacoreSession({
         id: get().activeSessionId ?? undefined,
