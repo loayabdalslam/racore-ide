@@ -7,6 +7,38 @@ use cli_agent::DetectedCliAgent;
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::PathBuf;
+use tauri::{AppHandle, Emitter};
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AiStreamEvent {
+    pub request_id: String,
+    /// "status" | "thinking" | "text" | "tool_call" | "tool_result" | "error" | "done"
+    pub kind: String,
+    pub content: String,
+    pub tool_name: Option<String>,
+    pub elapsed_ms: u128,
+}
+
+pub fn emit_stream(
+    app: &AppHandle,
+    request_id: &str,
+    kind: &str,
+    content: impl Into<String>,
+    tool_name: Option<String>,
+    elapsed_ms: u128,
+) {
+    let _ = app.emit(
+        "ai-stream-event",
+        AiStreamEvent {
+            request_id: request_id.to_string(),
+            kind: kind.to_string(),
+            content: content.into(),
+            tool_name,
+            elapsed_ms,
+        },
+    );
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -176,29 +208,48 @@ pub async fn test_acp_connection(
 
 #[tauri::command]
 pub async fn send_ai_prompt(
+    app: AppHandle,
     profile: AiBackendProfile,
     system_prompt: String,
     messages: Vec<ChatMessagePayload>,
     cwd: String,
+    request_id: Option<String>,
 ) -> Result<String, String> {
-    match profile.kind.as_str() {
+    let rid = request_id.unwrap_or_else(|| format!("req-{}", chrono::Utc::now().timestamp_millis()));
+    let start = std::time::Instant::now();
+    emit_stream(
+        &app,
+        &rid,
+        "status",
+        format!("Connecting to {} ({})...", profile.name, profile.kind.to_uppercase()),
+        None,
+        0,
+    );
+
+    let result = match profile.kind.as_str() {
         "api" | "local" => {
             if profile.protocol == "anthropic" {
-                api_client::send_anthropic(
+                api_client::send_anthropic_stream(
+                    &app,
+                    &rid,
                     &profile.base_url,
                     &profile.api_key,
                     &profile.model,
                     &system_prompt,
                     &messages,
+                    start,
                 )
                 .await
             } else {
-                api_client::send_openai_compatible(
+                api_client::send_openai_stream(
+                    &app,
+                    &rid,
                     &profile.base_url,
                     &profile.api_key,
                     &profile.model,
                     &system_prompt,
                     &messages,
+                    start,
                 )
                 .await
             }
@@ -208,15 +259,22 @@ pub async fn send_ai_prompt(
                 .last()
                 .map(|m| m.content.clone())
                 .unwrap_or_default();
-            cli_agent::run_cli_agent(profile.command, profile.args, prompt, cwd).await
+            cli_agent::run_cli_agent_stream(app.clone(), rid.clone(), profile.command, profile.args, prompt, cwd, start).await
         }
         "acp" => {
             let prompt = messages
                 .last()
                 .map(|m| m.content.clone())
                 .unwrap_or_default();
-            acp_client::run_acp_prompt(profile.command, profile.args, cwd, prompt).await
+            acp_client::run_acp_prompt_stream(app.clone(), rid.clone(), profile.command, profile.args, cwd, prompt, start).await
         }
         other => Err(format!("Unsupported AI backend kind: {}", other)),
+    };
+
+    match &result {
+        Ok(_) => emit_stream(&app, &rid, "done", "Completed", None, start.elapsed().as_millis()),
+        Err(e) => emit_stream(&app, &rid, "error", e.clone(), None, start.elapsed().as_millis()),
     }
+
+    result
 }

@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { useIdeStore } from "../store/useIdeStore";
 import type { AiMode } from "../types/ide";
+import { StreamDetails } from "./StreamDetails";
 
 interface CodeSegment {
   type: "text" | "code";
@@ -183,6 +184,7 @@ export function AiPane() {
                       <span>· {msg.createdAt}</span>
                     </div>
                   )}
+                  <StreamDetails msg={msg} />
                   {parseMessageContent(msg.content).map((seg, idx) =>
                     seg.type === "code" ? (
                       <CodeBlock

@@ -1,8 +1,10 @@
+use crate::ai::emit_stream;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::io::{BufRead, BufReader, Write};
 use std::process::{Command, Stdio};
 use std::time::Instant;
+use tauri::AppHandle;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -157,15 +159,27 @@ pub async fn test_acp_connection(
     .map_err(|e| e.to_string())?
 }
 
-/// Runs a single ACP (Agent Client Protocol) JSON-RPC 2.0 session turn over stdio:
-/// initialize -> session/new -> session/prompt -> collects streamed session/update chunks.
-pub async fn run_acp_prompt(
+/// Runs a single ACP (Agent Client Protocol) JSON-RPC 2.0 session turn over stdio
+/// with real-time streaming for status, thinking, tool calls, tool results, and text chunks.
+pub async fn run_acp_prompt_stream(
+    app: AppHandle,
+    request_id: String,
     command: String,
     args: Vec<String>,
     cwd: String,
     prompt: String,
+    start: Instant,
 ) -> Result<String, String> {
     tokio::task::spawn_blocking(move || {
+        emit_stream(
+            &app,
+            &request_id,
+            "status",
+            format!("Starting ACP server: {} {}", command, args.join(" ")),
+            Some(command.clone()),
+            start.elapsed().as_millis(),
+        );
+
         let mut child = Command::new(&command)
             .args(&args)
             .current_dir(&cwd)
@@ -221,6 +235,7 @@ pub async fn run_acp_prompt(
                         let _ = child.kill();
                         return Err(format!("ACP initialize error: {}", err));
                     }
+                    emit_stream(&app, &request_id, "status", "ACP initialized", None, start.elapsed().as_millis());
                     break;
                 }
             }
@@ -247,6 +262,7 @@ pub async fn run_acp_prompt(
                     if let Some(sid) = val["result"]["sessionId"].as_str() {
                         session_id = sid.to_string();
                     }
+                    emit_stream(&app, &request_id, "status", format!("ACP session created: {}", session_id), None, start.elapsed().as_millis());
                     break;
                 }
             }
@@ -276,10 +292,23 @@ pub async fn run_acp_prompt(
                 continue;
             };
             if val.get("method").and_then(|m| m.as_str()) == Some("session/update") {
-                if let Some(text) = val["params"]["update"]["content"]["text"].as_str() {
+                let upd = &val["params"]["update"];
+                let utype = upd["sessionUpdate"].as_str().unwrap_or("");
+                if utype.contains("thought") || utype.contains("thinking") {
+                    if let Some(t) = upd["content"]["text"].as_str().or_else(|| upd["text"].as_str()) {
+                        emit_stream(&app, &request_id, "thinking", t, None, start.elapsed().as_millis());
+                    }
+                } else if utype.contains("tool_call_update") || utype.contains("tool_result") {
+                    let tname = upd["title"].as_str().or_else(|| upd["toolName"].as_str()).map(|s| s.to_string());
+                    let status = upd["status"].as_str().unwrap_or("updated");
+                    emit_stream(&app, &request_id, "tool_result", status, tname, start.elapsed().as_millis());
+                } else if utype.contains("tool_call") {
+                    let tname = upd["title"].as_str().or_else(|| upd["toolName"].as_str()).map(|s| s.to_string());
+                    let info = upd["kind"].as_str().unwrap_or("running");
+                    emit_stream(&app, &request_id, "tool_call", info, tname, start.elapsed().as_millis());
+                } else if let Some(text) = upd["content"]["text"].as_str().or_else(|| upd["text"].as_str()) {
                     collected.push_str(text);
-                } else if let Some(text) = val["params"]["update"]["text"].as_str() {
-                    collected.push_str(text);
+                    emit_stream(&app, &request_id, "text", text, None, start.elapsed().as_millis());
                 }
             }
             if val.get("id").and_then(|v| v.as_i64()) == Some(3) {
@@ -290,6 +319,7 @@ pub async fn run_acp_prompt(
                 if collected.is_empty() {
                     if let Some(text) = val["result"]["text"].as_str() {
                         collected.push_str(text);
+                        emit_stream(&app, &request_id, "text", text, None, start.elapsed().as_millis());
                     }
                 }
                 break;

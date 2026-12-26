@@ -117,10 +117,29 @@ export interface DetectedCliAgent {
 
 export type AiMode = "agent" | "ask" | "plan";
 
+export interface AiStreamEvent {
+  requestId: string;
+  kind: "status" | "thinking" | "text" | "tool_call" | "tool_result" | "error" | "done";
+  content: string;
+  toolName?: string;
+  elapsedMs: number;
+}
+
+export interface ChatToolEvent {
+  kind: "status" | "tool_call" | "tool_result";
+  content: string;
+  toolName?: string;
+  elapsedMs: number;
+}
+
 export interface ChatMessage {
   id: string;
   role: "user" | "assistant";
   content: string;
+  thinking?: string;
+  toolEvents?: ChatToolEvent[];
+  statusText?: string;
+  streaming?: boolean;
   backendLabel?: string;
   mode?: AiMode;
   createdAt: string;

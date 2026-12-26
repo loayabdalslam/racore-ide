@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { listen } from "@tauri-apps/api/event";
 import { TitleBar } from "./components/TitleBar";
 import { ActivityBar } from "./components/ActivityBar";
 import { Sidebar } from "./components/Sidebar";
@@ -12,8 +13,9 @@ import { SettingsModal } from "./components/SettingsModal";
 import { PermissionModal } from "./components/PermissionModal";
 import { CodexMode } from "./components/CodexMode";
 import { CanvasMode } from "./components/CanvasMode";
-import { pollWorkspaceChanges } from "./lib/tauri";
+import { isTauri, pollWorkspaceChanges } from "./lib/tauri";
 import { useIdeStore } from "./store/useIdeStore";
+import type { AiStreamEvent } from "./types/ide";
 
 export default function App() {
   const {
@@ -32,6 +34,7 @@ export default function App() {
     setInlineEditOpen,
     setSettingsOpen,
     handleLiveChanges,
+    applyStreamEvent,
   } = useIdeStore();
 
   const snapshotRef = useRef<Record<string, number>>({});
@@ -39,6 +42,20 @@ export default function App() {
   useEffect(() => {
     initWorkspace();
   }, [initWorkspace]);
+
+  // Listen to unified real-time AI streaming events (API / Local / CLI / ACP)
+  useEffect(() => {
+    if (!isTauri()) return;
+    let unlisten: (() => void) | undefined;
+    listen<AiStreamEvent>("ai-stream-event", (event) => {
+      applyStreamEvent(event.payload);
+    }).then((fn) => {
+      unlisten = fn;
+    });
+    return () => {
+      if (unlisten) unlisten();
+    };
+  }, [applyStreamEvent]);
 
   // Real-time workspace file watcher polling
   useEffect(() => {

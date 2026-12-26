@@ -1,5 +1,8 @@
+use crate::ai::emit_stream;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
+use std::time::Instant;
+use tauri::AppHandle;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -8,12 +11,15 @@ pub struct ChatMessagePayload {
     pub content: String,
 }
 
-pub async fn send_openai_compatible(
+pub async fn send_openai_stream(
+    app: &AppHandle,
+    request_id: &str,
     base_url: &str,
     api_key: &str,
     model: &str,
     system_prompt: &str,
     messages: &[ChatMessagePayload],
+    start: Instant,
 ) -> Result<String, String> {
     let client = reqwest::Client::new();
     let trimmed = base_url.trim_end_matches('/');
@@ -38,38 +44,83 @@ pub async fn send_openai_compatible(
         "model": model,
         "messages": payload_messages,
         "temperature": 0.2,
+        "stream": true,
     }));
 
     if !api_key.trim().is_empty() {
         req = req.bearer_auth(api_key.trim());
     }
 
-    let resp = req
+    let mut resp = req
         .send()
         .await
         .map_err(|e| format!("API request failed ({}): {}", url, e))?;
 
     let status = resp.status();
-    let body = resp.text().await.map_err(|e| e.to_string())?;
     if !status.is_success() {
+        let body = resp.text().await.unwrap_or_default();
         return Err(format!("HTTP {} from {}: {}", status, url, body));
     }
 
-    let parsed: Value = serde_json::from_str(&body)
-        .map_err(|e| format!("Invalid JSON response: {} ({})", e, body))?;
+    emit_stream(app, request_id, "status", format!("Streaming from {} ({})", model, status), None, start.elapsed().as_millis());
 
-    parsed["choices"][0]["message"]["content"]
-        .as_str()
-        .map(|s| s.to_string())
-        .ok_or_else(|| format!("Unexpected OpenAI response format: {}", body))
+    let mut full_text = String::new();
+    let mut buffer = String::new();
+
+    while let Some(chunk) = resp.chunk().await.map_err(|e| e.to_string())? {
+        buffer.push_str(&String::from_utf8_lossy(&chunk));
+        while let Some(pos) = buffer.find('\n') {
+            let line = buffer[..pos].trim().to_string();
+            buffer = buffer[pos + 1..].to_string();
+            if line.is_empty() || line.starts_with(':') {
+                continue;
+            }
+            let Some(data) = line.strip_prefix("data:") else {
+                continue;
+            };
+            let data = data.trim();
+            if data == "[DONE]" {
+                return Ok(full_text);
+            }
+            let Ok(val) = serde_json::from_str::<Value>(data) else {
+                continue;
+            };
+            let delta = &val["choices"][0]["delta"];
+            if let Some(thinking) = delta["reasoning_content"].as_str() {
+                if !thinking.is_empty() {
+                    emit_stream(app, request_id, "thinking", thinking, None, start.elapsed().as_millis());
+                }
+            }
+            if let Some(content) = delta["content"].as_str() {
+                if !content.is_empty() {
+                    full_text.push_str(content);
+                    emit_stream(app, request_id, "text", content, None, start.elapsed().as_millis());
+                }
+            }
+            if let Some(tcs) = delta["tool_calls"].as_array() {
+                for tc in tcs {
+                    let tname = tc["function"]["name"].as_str().map(|s| s.to_string());
+                    let args = tc["function"]["arguments"].as_str().unwrap_or("");
+                    if tname.is_some() || !args.is_empty() {
+                        emit_stream(app, request_id, "tool_call", args, tname, start.elapsed().as_millis());
+                    }
+                }
+            }
+        }
+    }
+
+    Ok(full_text)
 }
 
-pub async fn send_anthropic(
+pub async fn send_anthropic_stream(
+    app: &AppHandle,
+    request_id: &str,
     base_url: &str,
     api_key: &str,
     model: &str,
     system_prompt: &str,
     messages: &[ChatMessagePayload],
+    start: Instant,
 ) -> Result<String, String> {
     if api_key.trim().is_empty() {
         return Err("Anthropic API key is required.".to_string());
@@ -92,7 +143,7 @@ pub async fn send_anthropic(
         })
         .collect();
 
-    let resp = client
+    let mut resp = client
         .post(&url)
         .header("x-api-key", api_key.trim())
         .header("anthropic-version", "2023-06-01")
@@ -101,24 +152,72 @@ pub async fn send_anthropic(
             "max_tokens": 4096,
             "system": system_prompt,
             "messages": payload_messages,
+            "stream": true,
         }))
         .send()
         .await
         .map_err(|e| format!("Anthropic request failed: {}", e))?;
 
     let status = resp.status();
-    let body = resp.text().await.map_err(|e| e.to_string())?;
     if !status.is_success() {
+        let body = resp.text().await.unwrap_or_default();
         return Err(format!("HTTP {} from Anthropic: {}", status, body));
     }
 
-    let parsed: Value = serde_json::from_str(&body)
-        .map_err(|e| format!("Invalid Anthropic JSON: {} ({})", e, body))?;
+    emit_stream(app, request_id, "status", format!("Streaming Anthropic {}...", model), None, start.elapsed().as_millis());
 
-    parsed["content"][0]["text"]
-        .as_str()
-        .map(|s| s.to_string())
-        .ok_or_else(|| format!("Unexpected Anthropic response format: {}", body))
+    let mut full_text = String::new();
+    let mut buffer = String::new();
+
+    while let Some(chunk) = resp.chunk().await.map_err(|e| e.to_string())? {
+        buffer.push_str(&String::from_utf8_lossy(&chunk));
+        while let Some(pos) = buffer.find('\n') {
+            let line = buffer[..pos].trim().to_string();
+            buffer = buffer[pos + 1..].to_string();
+            let Some(data) = line.strip_prefix("data:") else {
+                continue;
+            };
+            let data = data.trim();
+            if data.is_empty() {
+                continue;
+            }
+            let Ok(val) = serde_json::from_str::<Value>(data) else {
+                continue;
+            };
+            let ev_type = val["type"].as_str().unwrap_or("");
+            match ev_type {
+                "content_block_start" => {
+                    if val["content_block"]["type"].as_str() == Some("tool_use") {
+                        let tname = val["content_block"]["name"].as_str().map(|s| s.to_string());
+                        emit_stream(app, request_id, "tool_call", "Invoking tool...", tname, start.elapsed().as_millis());
+                    }
+                }
+                "content_block_delta" => {
+                    let dtype = val["delta"]["type"].as_str().unwrap_or("");
+                    if dtype == "text_delta" {
+                        if let Some(txt) = val["delta"]["text"].as_str() {
+                            full_text.push_str(txt);
+                            emit_stream(app, request_id, "text", txt, None, start.elapsed().as_millis());
+                        }
+                    } else if dtype == "thinking_delta" {
+                        if let Some(th) = val["delta"]["thinking"].as_str() {
+                            emit_stream(app, request_id, "thinking", th, None, start.elapsed().as_millis());
+                        }
+                    } else if dtype == "input_json_delta" {
+                        if let Some(part) = val["delta"]["partial_json"].as_str() {
+                            emit_stream(app, request_id, "tool_call", part, None, start.elapsed().as_millis());
+                        }
+                    }
+                }
+                "message_stop" => {
+                    return Ok(full_text);
+                }
+                _ => {}
+            }
+        }
+    }
+
+    Ok(full_text)
 }
 
 pub async fn list_ollama_models(base_url: &str) -> Result<Vec<String>, String> {

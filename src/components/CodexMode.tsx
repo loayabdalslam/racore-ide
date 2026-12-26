@@ -15,6 +15,7 @@ import {
 import { RacoreLogo } from "../lib/icons";
 import { useIdeStore } from "../store/useIdeStore";
 import type { AiMode } from "../types/ide";
+import { StreamDetails } from "./StreamDetails";
 
 interface CodeSegment {
   type: "text" | "code";
@@ -241,6 +242,7 @@ export function CodexMode() {
                       <span>· {msg.createdAt}</span>
                     </div>
                   )}
+                  {msg.role === "assistant" && <StreamDetails msg={msg} />}
                   {msg.role === "user" ? (
                     <div dir="auto" style={{ whiteSpace: "pre-wrap", textAlign: "start" }}>{msg.content}</div>
                   ) : (

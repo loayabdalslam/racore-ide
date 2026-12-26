@@ -1,5 +1,9 @@
+use crate::ai::emit_stream;
 use serde::{Deserialize, Serialize};
-use std::process::Command;
+use std::io::{BufRead, BufReader, Write};
+use std::process::{Command, Stdio};
+use std::time::Instant;
+use tauri::AppHandle;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -48,48 +52,78 @@ pub fn detect_installed_cli_agents() -> Vec<DetectedCliAgent> {
         .collect()
 }
 
-pub async fn run_cli_agent(
+pub async fn run_cli_agent_stream(
+    app: AppHandle,
+    request_id: String,
     command: String,
     args: Vec<String>,
     prompt: String,
     cwd: String,
+    start: Instant,
 ) -> Result<String, String> {
     tokio::task::spawn_blocking(move || {
         let mut cmd = Command::new(&command);
-        cmd.args(&args).current_dir(&cwd);
+        cmd.args(&args)
+            .current_dir(&cwd)
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
 
-        // Pass prompt as stdin or final arg depending on convention
-        let out = if args.iter().any(|a| a == "-p" || a == "--print" || a == "--prompt") {
-            cmd.arg(&prompt).output()
+        let pass_arg = args.iter().any(|a| a == "-p" || a == "--print" || a == "--prompt");
+        if pass_arg {
+            cmd.arg(&prompt);
         } else {
-            use std::io::Write;
-            use std::process::Stdio;
-            let mut child = cmd
-                .stdin(Stdio::piped())
-                .stdout(Stdio::piped())
-                .stderr(Stdio::piped())
-                .spawn()
-                .map_err(|e| format!("Failed to start CLI agent '{}': {}", command, e))?;
+            cmd.stdin(Stdio::piped());
+        }
+
+        emit_stream(
+            &app,
+            &request_id,
+            "status",
+            format!("Spawning CLI agent: {} {}", command, args.join(" ")),
+            Some(command.clone()),
+            start.elapsed().as_millis(),
+        );
+
+        let mut child = cmd
+            .spawn()
+            .map_err(|e| format!("Failed to start CLI agent '{}': {}", command, e))?;
+
+        if !pass_arg {
             if let Some(mut stdin) = child.stdin.take() {
                 let _ = stdin.write_all(prompt.as_bytes());
             }
-            child.wait_with_output()
-        };
+        }
 
-        match out {
-            Ok(o) => {
-                let stdout = String::from_utf8_lossy(&o.stdout).to_string();
-                let stderr = String::from_utf8_lossy(&o.stderr).to_string();
-                if !o.status.success() && stdout.trim().is_empty() {
-                    Err(format!("CLI agent '{}' exited with {:?}: {}", command, o.status.code(), stderr))
-                } else if stdout.trim().is_empty() {
-                    Ok(stderr)
-                } else {
-                    Ok(stdout)
+        let mut full_out = String::new();
+        if let Some(stdout) = child.stdout.take() {
+            let reader = BufReader::new(stdout);
+            for line in reader.lines().flatten() {
+                let chunk = format!("{}\n", line);
+                full_out.push_str(&chunk);
+                emit_stream(
+                    &app,
+                    &request_id,
+                    "text",
+                    chunk,
+                    None,
+                    start.elapsed().as_millis(),
+                );
+            }
+        }
+
+        let status = child.wait().map_err(|e| e.to_string())?;
+        if !status.success() && full_out.trim().is_empty() {
+            let mut err_text = String::new();
+            if let Some(stderr) = child.stderr.take() {
+                for line in BufReader::new(stderr).lines().flatten() {
+                    err_text.push_str(&line);
+                    err_text.push('\n');
                 }
             }
-            Err(e) => Err(format!("Failed to run CLI agent '{}': {}", command, e)),
+            return Err(format!("CLI agent '{}' exited with {:?}: {}", command, status.code(), err_text));
         }
+
+        Ok(full_out)
     })
     .await
     .map_err(|e| e.to_string())?

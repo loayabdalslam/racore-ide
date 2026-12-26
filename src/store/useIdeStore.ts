@@ -3,6 +3,7 @@ import type {
   AiBackendProfile,
   AiConfig,
   AiMode,
+  AiStreamEvent,
   BottomPanelTab,
   ChatMessage,
   DetectedCliAgent,
@@ -79,6 +80,7 @@ interface IdeState {
   removeAiProfile: (profileId: string) => Promise<void>;
   refreshCliAgents: () => Promise<void>;
   sendChatMessage: (text: string, includeActiveFile: boolean) => Promise<void>;
+  applyStreamEvent: (ev: AiStreamEvent) => void;
   updateChatMessageContent: (id: string, content: string) => void;
   clearChat: () => void;
   applyCodeToActiveTab: (code: string) => void;
@@ -432,13 +434,27 @@ export const useIdeStore = create<IdeState>((set, get) => ({
       createdAt: new Date().toLocaleTimeString(),
     };
 
+    const requestId = `req-${Date.now()}-${uid()}`;
+    const assistantMsg: ChatMessage = {
+      id: requestId,
+      role: "assistant",
+      content: "",
+      thinking: "",
+      toolEvents: [],
+      statusText: `Connecting to ${profile.name}...`,
+      streaming: true,
+      backendLabel: `${profile.name} (${profile.kind.toUpperCase()})`,
+      mode: aiMode,
+      createdAt: new Date().toLocaleTimeString(),
+    };
+
     const nextTitle =
       aiMessages.length === 0
         ? trimmed.slice(0, 48)
         : get().activeSessionTitle;
 
     set({
-      aiMessages: [...aiMessages, userMsg],
+      aiMessages: [...aiMessages, userMsg, assistantMsg],
       aiLoading: true,
       activeSessionTitle: nextTitle,
     });
@@ -468,40 +484,77 @@ export const useIdeStore = create<IdeState>((set, get) => ({
         systemPrompt: modeHint,
         messages: payloadMessages,
         cwd: workspaceRoot || ".",
+        requestId,
       });
       set((s) => ({
         aiLoading: false,
-        aiMessages: [
-          ...s.aiMessages,
-          {
-            id: uid(),
-            role: "assistant",
-            content: reply,
-            backendLabel: `${profile.name} (${profile.kind.toUpperCase()})`,
-            mode: aiMode,
-            createdAt: new Date().toLocaleTimeString(),
-          },
-        ],
+        aiMessages: s.aiMessages.map((m) =>
+          m.id === requestId
+            ? {
+                ...m,
+                content: m.content || reply,
+                streaming: false,
+                statusText: undefined,
+              }
+            : m
+        ),
       }));
-      // Auto-save edited/continued session to Racore++ sessions
       await get().saveCurrentSession(nextTitle);
     } catch (err) {
       set((s) => ({
         aiLoading: false,
-        aiMessages: [
-          ...s.aiMessages,
-          {
-            id: uid(),
-            role: "assistant",
-            content: String(err),
-            backendLabel: profile.name,
-            mode: aiMode,
-            createdAt: new Date().toLocaleTimeString(),
-            isError: true,
-          },
-        ],
+        aiMessages: s.aiMessages.map((m) =>
+          m.id === requestId
+            ? {
+                ...m,
+                content: m.content ? `${m.content}\n\nError: ${err}` : String(err),
+                streaming: false,
+                statusText: undefined,
+                isError: true,
+              }
+            : m
+        ),
       }));
     }
+  },
+
+  applyStreamEvent: (ev: AiStreamEvent) => {
+    set((s) => ({
+      aiMessages: s.aiMessages.map((m) => {
+        if (m.id !== ev.requestId) return m;
+        if (ev.kind === "text") {
+          return { ...m, content: (m.content || "") + ev.content };
+        }
+        if (ev.kind === "thinking") {
+          return { ...m, thinking: (m.thinking || "") + ev.content };
+        }
+        if (ev.kind === "status") {
+          return { ...m, statusText: `${ev.content} (${ev.elapsedMs}ms)` };
+        }
+        if (ev.kind === "tool_call" || ev.kind === "tool_result") {
+          const prev = m.toolEvents ?? [];
+          return {
+            ...m,
+            toolEvents: [
+              ...prev,
+              {
+                kind: ev.kind,
+                content: ev.content,
+                toolName: ev.toolName,
+                elapsedMs: ev.elapsedMs,
+              },
+            ].slice(-60),
+          };
+        }
+        if (ev.kind === "done") {
+          return { ...m, streaming: false, statusText: undefined };
+        }
+        if (ev.kind === "error") {
+          return { ...m, streaming: false, statusText: undefined, isError: true };
+        }
+        return m;
+      }),
+    }));
   },
 
   updateChatMessageContent: (id: string, content: string) => {

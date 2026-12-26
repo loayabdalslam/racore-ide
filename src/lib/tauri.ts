@@ -381,6 +381,7 @@ export async function sendAiPrompt(params: {
   systemPrompt: string;
   messages: { role: string; content: string }[];
   cwd: string;
+  requestId?: string;
 }): Promise<string> {
   if (!isTauri()) {
     return "Racore++ browser preview: launch via `npm run tauri dev` to connect real Rust AI backends (API, Ollama Local, CLI agents, ACP).";
