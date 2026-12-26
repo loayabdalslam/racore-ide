@@ -53,7 +53,7 @@ interface IdeState {
   followLiveFiles: boolean;
   themeId: string;
   githubRepo: string;
-  appMode: "ide" | "codex" | "canvas" | "factory";
+  appMode: "ide" | "codex" | "canvas";
   permissionPolicy: PermissionPolicy;
   pendingPermission: PendingPermissionRequest | null;
   commandPaletteMode: "files" | "commands" | null;
@@ -99,7 +99,7 @@ interface IdeState {
   handleLiveChanges: (changes: LiveFileChange[]) => Promise<void>;
   setTheme: (themeId: string) => void;
   setGithubRepo: (repo: string) => void;
-  setAppMode: (mode: "ide" | "codex" | "canvas" | "factory") => void;
+  setAppMode: (mode: "ide" | "codex" | "canvas") => void;
   toggleAppMode: () => void;
   updatePermissionPolicy: (patch: Partial<PermissionPolicy>) => void;
   requestPermission: (title: string, description: string, command?: string) => Promise<boolean>;
@@ -743,17 +743,16 @@ export const useIdeStore = create<IdeState>((set, get) => ({
     set({ githubRepo: repo });
   },
 
-  setAppMode: (mode: "ide" | "codex" | "canvas" | "factory") => {
+  setAppMode: (mode: "ide" | "codex" | "canvas") => {
     localStorage.setItem("racore_app_mode", JSON.stringify(mode));
     set({ appMode: mode });
   },
 
   toggleAppMode: () => {
-    const order: ("ide" | "codex" | "canvas" | "factory")[] = [
+    const order: ("ide" | "codex" | "canvas")[] = [
       "ide",
       "codex",
       "canvas",
-      "factory",
     ];
     const idx = order.indexOf(get().appMode);
     get().setAppMode(order[(idx + 1) % order.length]);

@@ -389,21 +389,6 @@ export async function pollWorkspaceChanges(
   );
 }
 
-export async function loadFactoryState() {
-  return invoke<import("../types/ide").FactoryState>("load_factory_state");
-}
-
-export async function saveFactoryState(state: import("../types/ide").FactoryState) {
-  return invoke<void>("save_factory_state", { state });
-}
-
-export async function runFactoryScenario(cwd: string, command: string) {
-  return invoke<import("../types/ide").ScenarioRunResult>("run_factory_scenario", {
-    cwd,
-    command,
-  });
-}
-
 export async function sendAiPrompt(params: {
   profile: AiBackendProfile;
   systemPrompt: string;

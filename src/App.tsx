@@ -13,7 +13,6 @@ import { SettingsModal } from "./components/SettingsModal";
 import { PermissionModal } from "./components/PermissionModal";
 import { CodexMode } from "./components/CodexMode";
 import { CanvasMode } from "./components/CanvasMode";
-import { FactoryMode } from "./components/FactoryMode";
 import { isTauri, pollWorkspaceChanges } from "./lib/tauri";
 import { useIdeStore } from "./store/useIdeStore";
 import type { AiStreamEvent } from "./types/ide";
@@ -141,8 +140,6 @@ export default function App() {
         <CodexMode />
       ) : appMode === "canvas" ? (
         <CanvasMode />
-      ) : appMode === "factory" ? (
-        <FactoryMode />
       ) : (
         <main className="ide-main">
           <ActivityBar />

@@ -123,12 +123,6 @@ export function TitleBar() {
           >
             Canvas
           </button>
-          <button
-            className={`mode-pill ${appMode === "factory" ? "active" : ""}`}
-            onClick={() => setAppMode("factory")}
-          >
-            Factory
-          </button>
         </div>
         <div className="layout-toggles">
           <button
