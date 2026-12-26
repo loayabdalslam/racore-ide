@@ -15,8 +15,10 @@ import {
   ArrowRight,
   ArrowLeft,
   Network,
+  FolderOpen,
+  ChevronRight,
 } from "lucide-react";
-import { analyzeRepoCanvas } from "../lib/tauri";
+import { analyzeFolderCanvas, analyzeRepoCanvas } from "../lib/tauri";
 import { useIdeStore } from "../store/useIdeStore";
 import type { ConceptNode, RepoCanvasData } from "../types/ide";
 
@@ -41,6 +43,7 @@ export function CanvasMode() {
   const [dragging, setDragging] = useState<{ x: number; y: number } | null>(null);
   const [selected, setSelected] = useState<ConceptNode | null>(null);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
+  const [activeFolder, setActiveFolder] = useState<string | null>(null);
   const [reviews, setReviews] = useState<Record<string, ReviewStatus>>(() => {
     try {
       return JSON.parse(localStorage.getItem("racore_canvas_reviews") || "{}");
@@ -49,11 +52,14 @@ export function CanvasMode() {
     }
   });
 
-  const loadCanvas = async () => {
+  const loadCanvas = async (folderOverride?: string | null) => {
     if (!workspaceRoot) return;
+    const folder = folderOverride === undefined ? activeFolder : folderOverride;
     setLoading(true);
     try {
-      const res = await analyzeRepoCanvas(workspaceRoot);
+      const res = folder
+        ? await analyzeFolderCanvas(workspaceRoot, folder)
+        : await analyzeRepoCanvas(workspaceRoot);
       setData(res);
     } finally {
       setLoading(false);
@@ -61,8 +67,16 @@ export function CanvasMode() {
   };
 
   useEffect(() => {
-    loadCanvas();
-  }, [workspaceRoot]);
+    loadCanvas(activeFolder);
+  }, [workspaceRoot, activeFolder]);
+
+  const enterFolder = (folderPath: string | null) => {
+    setSelected(null);
+    setHoveredId(null);
+    setZoom(0.92);
+    setPan({ x: 30, y: 30 });
+    setActiveFolder(folderPath || null);
+  };
 
   const setNodeReview = (id: string, status: ReviewStatus) => {
     const next = { ...reviews, [id]: status };
@@ -84,12 +98,26 @@ export function CanvasMode() {
     <div className="canvas-shell">
       {/* Top Toolbar */}
       <header className="canvas-toolbar">
-        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
           <Network size={15} color="var(--accent-blue)" />
-          <strong style={{ fontSize: 13 }}>System Architecture Canvas</strong>
+          <button
+            className="menu-btn"
+            style={{ fontWeight: 600, fontSize: 13, color: activeFolder ? "var(--text-secondary)" : "var(--text-primary)" }}
+            onClick={() => enterFolder(null)}
+          >
+            System Canvas
+          </button>
+          {activeFolder && (
+            <>
+              <ChevronRight size={13} color="var(--text-muted)" />
+              <span style={{ fontSize: 13, fontWeight: 600, color: "var(--accent-blue)" }}>
+                {activeFolder}
+              </span>
+            </>
+          )}
           {data && (
             <span className="badge badge-api">
-              {data.nodes.length} concepts · {data.edges.length} links · {data.totalFiles} files
+              {data.nodes.length} {activeFolder ? "files" : "concepts"} · {data.edges.length} links · {data.totalLines} lines
             </span>
           )}
         </div>
@@ -113,7 +141,7 @@ export function CanvasMode() {
           >
             <RotateCcw size={13} />
           </button>
-          <button className="secondary-btn" onClick={loadCanvas} disabled={loading}>
+          <button className="secondary-btn" onClick={() => loadCanvas()} disabled={loading}>
             <RefreshCw size={12} className={loading ? "spin" : ""} /> Re-Analyze
           </button>
           <button className="primary-btn" onClick={() => setAppMode("ide")}>
@@ -255,6 +283,14 @@ export function CanvasMode() {
                   onMouseEnter={() => setHoveredId(node.id)}
                   onMouseLeave={() => setHoveredId(null)}
                   onClick={() => setSelected(node)}
+                  onDoubleClick={() => {
+                    if (!activeFolder) {
+                      enterFolder(node.path);
+                    } else {
+                      openFile(`${workspaceRoot}${sep}${node.path.replace(/\//g, sep)}`);
+                      setAppMode("ide");
+                    }
+                  }}
                 >
                   <div className="concept-node-head">
                     <span className="concept-node-title">{node.label}</span>
@@ -453,9 +489,31 @@ export function CanvasMode() {
                   </div>
                 </div>
 
-                {/* Peer Review Status */}
-                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-                  <span className="field-label">Peer Review Status</span>
+                {/* Peer Review Status + Drill Down Button */}
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
+                  <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                    {!activeFolder && (
+                      <button
+                        className="primary-btn"
+                        style={{ fontSize: 11.5, padding: "5px 12px" }}
+                        onClick={() => enterFolder(selected.path)}
+                      >
+                        <FolderOpen size={13} /> فتح كانفاس الفولدر (الملفات والفانكشنز)
+                      </button>
+                    )}
+                    {activeFolder && (
+                      <button
+                        className="primary-btn"
+                        style={{ fontSize: 11.5, padding: "5px 12px" }}
+                        onClick={() => {
+                          openFile(`${workspaceRoot}${sep}${selected.path.replace(/\//g, sep)}`);
+                          setAppMode("ide");
+                        }}
+                      >
+                        <Code2 size={13} /> فتح الملف في الـ IDE
+                      </button>
+                    )}
+                  </div>
                   <div style={{ display: "flex", gap: 6 }}>
                     {(["approved", "unreviewed", "flagged"] as ReviewStatus[]).map((st) => (
                       <button

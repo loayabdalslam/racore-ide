@@ -152,6 +152,16 @@ export async function analyzeRepoCanvas(root: string) {
   });
 }
 
+export async function analyzeFolderCanvas(root: string, folder: string) {
+  if (!isTauri()) {
+    return { root, totalFiles: 0, totalLines: 0, nodes: [], edges: [] };
+  }
+  return invoke<import("../types/ide").RepoCanvasData>("analyze_folder_canvas", {
+    root,
+    folder,
+  });
+}
+
 export async function runTerminalCommand(
   cwd: string,
   command: string

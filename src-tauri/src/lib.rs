@@ -35,6 +35,7 @@ pub fn run() {
             git_ops::git_commit,
             git_ops::git_sync,
             canvas::analyze_repo_canvas,
+            canvas::analyze_folder_canvas,
             terminal::run_terminal_command,
             ai::load_ai_config,
             ai::save_ai_config,

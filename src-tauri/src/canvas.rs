@@ -370,3 +370,165 @@ pub fn analyze_repo_canvas(root: String) -> Result<RepoCanvasData, String> {
         edges,
     })
 }
+
+fn describe_file(rel: &str, symbols: &[String], lines: usize) -> String {
+    let name = rel.split('/').last().unwrap_or(rel).to_lowercase();
+    if name.ends_with(".tsx") || name.ends_with(".jsx") {
+        let count = symbols.len();
+        return format!(
+            "مكوّن واجهة React ({} سطر) يحتوي على {} عنصر/دالة مُصدّرة.",
+            lines, count
+        );
+    }
+    if name.ends_with(".rs") {
+        return format!(
+            "وحدة Rust خلفية ({} سطر) تحتوي على {} دالة/struct عامة.",
+            lines,
+            symbols.len()
+        );
+    }
+    if name.ends_with(".css") {
+        return format!("ملف تنسيقات CSS / Design Tokens ({} سطر).", lines);
+    }
+    if name.ends_with(".ts") || name.ends_with(".js") {
+        return format!(
+            "ملف منطق برمجي TypeScript/JS ({} سطر) يحتوي على {} عنصر.",
+            lines,
+            symbols.len()
+        );
+    }
+    if name.ends_with(".json") || name.ends_with(".toml") {
+        return format!("ملف إعدادات / configuration ({} سطر).", lines);
+    }
+    if name.ends_with(".md") {
+        return format!("ملف توثيق Markdown ({} سطر).", lines);
+    }
+    format!("ملف {} ({} سطر).", rel, lines)
+}
+
+#[tauri::command]
+pub fn analyze_folder_canvas(root: String, folder: String) -> Result<RepoCanvasData, String> {
+    let root_path = Path::new(&root);
+    let target_dir = if folder == "root" {
+        root_path.to_path_buf()
+    } else {
+        root_path.join(&folder)
+    };
+    if !target_dir.exists() {
+        return Err(format!("Folder does not exist: {}", folder));
+    }
+
+    let mut items: Vec<(String, String, usize, Vec<String>, Vec<String>, HashSet<String>)> = Vec::new();
+    let mut total_lines = 0usize;
+
+    let max_depth = if folder == "root" { 1 } else { 4 };
+    for entry in WalkBuilder::new(&target_dir)
+        .max_depth(Some(max_depth))
+        .hidden(false)
+        .ignore(true)
+        .git_ignore(true)
+        .filter_entry(|e| !should_skip(&e.file_name().to_string_lossy()))
+        .build()
+        .flatten()
+    {
+        if !entry.file_type().map(|t| t.is_file()).unwrap_or(false) {
+            continue;
+        }
+        let full = entry.path();
+        let rel = full
+            .strip_prefix(root_path)
+            .unwrap_or(full)
+            .to_string_lossy()
+            .replace('\\', "/");
+        let name = full
+            .file_name()
+            .and_then(|s| s.to_str())
+            .unwrap_or(&rel)
+            .to_string();
+
+        let mut lines = 0usize;
+        let mut symbols = Vec::new();
+        let mut tests = Vec::new();
+        let mut imports = HashSet::new();
+
+        if let Ok(meta) = entry.metadata() {
+            if meta.len() < 512 * 1024 {
+                if let Ok(content) = fs::read_to_string(full) {
+                    lines = content.lines().count();
+                    total_lines += lines;
+                    let (s, t) = extract_symbols_and_tests(&content);
+                    symbols = s;
+                    tests = t;
+                    for line in content.lines() {
+                        let lt = line.trim();
+                        if lt.starts_with("import ") || lt.starts_with("mod ") || lt.starts_with("use ") {
+                            imports.insert(lt.to_string());
+                        }
+                    }
+                }
+            }
+        }
+
+        items.push((rel, name, lines, symbols, tests, imports));
+    }
+
+    items.sort_by(|a, b| a.0.cmp(&b.0));
+    let total_files = items.len();
+    let cols = 3usize;
+    let x_gap = 330.0;
+    let y_gap = 225.0;
+
+    let mut nodes = Vec::new();
+    for (idx, (rel, name, lines, symbols, tests, _)) in items.iter().enumerate() {
+        let (commit_count, history) = get_path_git_history(&root, rel);
+        let col = idx % cols;
+        let row = idx / cols;
+        let summary = describe_file(rel, symbols, *lines);
+
+        nodes.push(ConceptNode {
+            id: rel.clone(),
+            label: name.clone(),
+            category: categorize(rel).to_string(),
+            summary,
+            path: rel.clone(),
+            file_count: 1,
+            line_count: *lines,
+            files: vec![rel.clone()],
+            symbols: symbols.clone(),
+            test_cases: tests.clone(),
+            commit_count,
+            history,
+            x: 60.0 + col as f64 * x_gap,
+            y: 60.0 + row as f64 * y_gap,
+        });
+    }
+
+    let mut edges = Vec::new();
+    for (rel, _, _, _, _, imports) in &items {
+        for (other_rel, other_name, _, _, _, _) in &items {
+            if rel == other_rel {
+                continue;
+            }
+            let stem = other_name.split('.').next().unwrap_or(other_name);
+            if stem.len() < 3 {
+                continue;
+            }
+            if imports.iter().any(|imp| imp.contains(stem)) {
+                edges.push(ConceptEdge {
+                    from: rel.clone(),
+                    to: other_rel.clone(),
+                    label: "imports".to_string(),
+                });
+            }
+        }
+    }
+    edges.truncate(40);
+
+    Ok(RepoCanvasData {
+        root,
+        total_files,
+        total_lines,
+        nodes,
+        edges,
+    })
+}
