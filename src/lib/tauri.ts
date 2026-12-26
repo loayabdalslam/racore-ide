@@ -389,24 +389,6 @@ export async function pollWorkspaceChanges(
   );
 }
 
-export async function loadGorkbotFiles() {
-  return invoke<import("../types/ide").GorkbotMemoryFiles>("load_gorkbot_files");
-}
-
-export async function saveGorkbotFile(fileName: string, content: string) {
-  return invoke<void>("save_gorkbot_file", { fileName, content });
-}
-
-export async function appendGorkbotLog(entry: string) {
-  return invoke<string>("append_gorkbot_log", { entry });
-}
-
-export async function runGorkbotHeartbeat(workspaceRoot: string) {
-  return invoke<import("../types/ide").HeartbeatReport>("run_gorkbot_heartbeat", {
-    workspaceRoot,
-  });
-}
-
 export async function sendAiPrompt(params: {
   profile: AiBackendProfile;
   systemPrompt: string;
