@@ -2,6 +2,7 @@ import { useState } from "react";
 import { X, Plus, Trash2, RefreshCw, Activity, CheckCircle2, AlertCircle, ExternalLink } from "lucide-react";
 import { checkGithubUpdate, fetchLocalModels, testAcpConnection } from "../lib/tauri";
 import { IDE_THEMES } from "../lib/themes";
+import { APP_LANGUAGES } from "../lib/i18n";
 import { ProviderIcon } from "../lib/icons";
 import { useIdeStore } from "../store/useIdeStore";
 import type { AcpTestResult, AiBackendKind, AiBackendProfile, ThinkingLevel, UpdateCheckResult } from "../types/ide";
@@ -24,6 +25,8 @@ export function SettingsModal() {
     refreshCliAgents,
     themeId,
     setTheme,
+    language,
+    setLanguage,
     permissionPolicy,
     updatePermissionPolicy,
     githubRepo,
@@ -460,6 +463,26 @@ export function SettingsModal() {
 
         {tab === "themes" && (
           <div className="settings-content">
+            <h3 style={{ fontSize: 14 }}>Language & Text Direction (LTR / RTL)</h3>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(150px, 1fr))", gap: 8, marginBottom: 8 }}>
+              {APP_LANGUAGES.map((l) => {
+                const active = l.code === language;
+                return (
+                  <button
+                    key={l.code}
+                    className={active ? "primary-btn" : "secondary-btn"}
+                    style={{ justifyContent: "space-between", padding: "7px 10px" }}
+                    onClick={() => setLanguage(l.code)}
+                  >
+                    <span>{l.nativeName}</span>
+                    <span className="badge badge-api" style={{ fontSize: 9.5 }}>
+                      {l.dir.toUpperCase()}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
             <h3 style={{ fontSize: 14 }}>System Design Themes</h3>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(210px, 1fr))", gap: 10 }}>
               {IDE_THEMES.map((t) => {

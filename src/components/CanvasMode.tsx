@@ -388,53 +388,48 @@ export function CanvasMode() {
               </div>
 
               <div className="settings-content" style={{ gap: 16 }}>
-                {/* Arabic/English Full Explanation */}
+                {/* Role / Responsibility Summary */}
                 <div
-                  dir="rtl"
                   style={{
                     padding: "11px 14px",
                     borderRadius: 8,
                     background: "var(--bg-card)",
                     border: "1px solid var(--border-default)",
                     fontSize: 13,
-                    lineHeight: 1.7,
+                    lineHeight: 1.6,
                     color: "var(--text-primary)",
-                    textAlign: "right",
                   }}
                 >
-                  <div className="field-label" style={{ marginBottom: 4, textAlign: "right" }}>
-                    الوظيفة في السيستم (What it does)
+                  <div className="field-label" style={{ marginBottom: 4 }}>
+                    Responsibility (What it does)
                   </div>
-                  {selected.summary || "وحدة رئيسية داخل المشروع."}
+                  {selected.summary || "Core module in this repository."}
                 </div>
 
                 {/* System Connections (Outgoing & Incoming) */}
                 <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
                   <div
-                    dir="rtl"
                     style={{
                       padding: 10,
                       borderRadius: 8,
                       background: "var(--bg-card)",
                       border: "1px solid var(--border-subtle)",
-                      textAlign: "right",
                     }}
                   >
                     <div
                       className="field-label"
                       style={{ marginBottom: 6, display: "flex", alignItems: "center", gap: 5 }}
                     >
-                      <ArrowRight size={12} color="#4f9cf9" /> يعتمد على / بيكلّم ({outgoing.length})
+                      <ArrowRight size={12} color="#4f9cf9" /> Depends On ({outgoing.length})
                     </div>
                     {outgoing.length === 0 ? (
                       <div style={{ fontSize: 11.5, color: "var(--text-muted)" }}>
-                        لا توجد روابط صادرة.
+                        No outgoing dependencies.
                       </div>
                     ) : (
                       outgoing.map((e, i) => (
                         <button
                           key={i}
-                          dir="ltr"
                           className="tree-row"
                           style={{ width: "100%", paddingLeft: 6, borderRadius: 4, justifyContent: "space-between" }}
                           onClick={() => {
@@ -450,30 +445,27 @@ export function CanvasMode() {
                   </div>
 
                   <div
-                    dir="rtl"
                     style={{
                       padding: 10,
                       borderRadius: 8,
                       background: "var(--bg-card)",
                       border: "1px solid var(--border-subtle)",
-                      textAlign: "right",
                     }}
                   >
                     <div
                       className="field-label"
                       style={{ marginBottom: 6, display: "flex", alignItems: "center", gap: 5 }}
                     >
-                      <ArrowLeft size={12} color="#4ec9b0" /> مستخدم بواسطة ({incoming.length})
+                      <ArrowLeft size={12} color="#4ec9b0" /> Used By ({incoming.length})
                     </div>
                     {incoming.length === 0 ? (
                       <div style={{ fontSize: 11.5, color: "var(--text-muted)" }}>
-                        نقطة دخول عليا (لا توجد وحدات تعتمد عليه).
+                        Top-level entry (no incoming dependents).
                       </div>
                     ) : (
                       incoming.map((e, i) => (
                         <button
                           key={i}
-                          dir="ltr"
                           className="tree-row"
                           style={{ width: "100%", paddingLeft: 6, borderRadius: 4, justifyContent: "space-between" }}
                           onClick={() => {
@@ -498,7 +490,7 @@ export function CanvasMode() {
                         style={{ fontSize: 11.5, padding: "5px 12px" }}
                         onClick={() => enterFolder(selected.path)}
                       >
-                        <FolderOpen size={13} /> فتح كانفاس الفولدر (الملفات والفانكشنز)
+                        <FolderOpen size={13} /> Open Folder Canvas
                       </button>
                     )}
                     {activeFolder && (
@@ -510,7 +502,7 @@ export function CanvasMode() {
                           setAppMode("ide");
                         }}
                       >
-                        <Code2 size={13} /> فتح الملف في الـ IDE
+                        <Code2 size={13} /> Open in IDE
                       </button>
                     )}
                   </div>
@@ -530,8 +522,8 @@ export function CanvasMode() {
 
                 {/* Files */}
                 <div>
-                  <div className="field-label" dir="rtl" style={{ marginBottom: 4, textAlign: "right" }}>
-                    Files ({selected.fileCount}) — اضغط لفتح الملف في الـ IDE
+                  <div className="field-label" style={{ marginBottom: 4 }}>
+                    Files ({selected.fileCount}) — click to open in IDE
                   </div>
                   <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 3 }}>
                     {selected.files.map((f) => (
@@ -572,8 +564,8 @@ export function CanvasMode() {
                     Test Cases ({selected.testCases.length})
                   </div>
                   {selected.testCases.length === 0 ? (
-                    <div dir="rtl" style={{ fontSize: 11.5, color: "#e2c08d", textAlign: "right" }}>
-                      لا توجد اختبارات مكتشفة في هذه الوحدة حالياً.
+                    <div style={{ fontSize: 11.5, color: "#e2c08d" }}>
+                      No test cases detected in this module yet.
                     </div>
                   ) : (
                     selected.testCases.map((tc, i) => (

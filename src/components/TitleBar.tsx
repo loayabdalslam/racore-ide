@@ -9,6 +9,7 @@ import {
   X,
 } from "lucide-react";
 import { RacoreLogo } from "../lib/icons";
+import { t } from "../lib/i18n";
 import {
   closeWindow,
   minimizeWindow,
@@ -19,6 +20,7 @@ import { useIdeStore } from "../store/useIdeStore";
 export function TitleBar() {
   const {
     workspaceRoot,
+    language,
     sidebarOpen,
     bottomPanelOpen,
     aiPaneOpen,
@@ -50,35 +52,35 @@ export function TitleBar() {
             onClick={() => openWorkspaceFolder()}
             title="Open Folder"
           >
-            File
+            {t(language, "file")}
           </button>
           <button
             className="menu-btn"
             onClick={() => saveActiveTab()}
             title="Save Active File (Ctrl+S)"
           >
-            Save
+            {t(language, "save")}
           </button>
           <button
             className="menu-btn"
             onClick={() => setCommandPaletteMode("commands")}
             title="Command Palette (Ctrl+Shift+P)"
           >
-            View
+            {t(language, "view")}
           </button>
           <button
             className="menu-btn"
             onClick={() => toggleBottomPanel("terminal")}
             title="Toggle Terminal (Ctrl+`)"
           >
-            Terminal
+            {t(language, "terminal")}
           </button>
           <button
             className="menu-btn"
             onClick={() => toggleAiPane()}
             title="Toggle AI Composer (Ctrl+L)"
           >
-            AI
+            {t(language, "ai")}
           </button>
         </div>
       </div>

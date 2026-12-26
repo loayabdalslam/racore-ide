@@ -167,33 +167,33 @@ fn get_path_git_history(root: &str, rel_path: &str) -> (usize, Vec<ConceptCommit
 fn describe_concept(group: &str, category: &str, file_count: usize, symbols: &[String]) -> String {
     let g = group.to_lowercase();
     if g.contains("components") {
-        return "واجهة المستخدم التفاعلية (React Components): مسؤولة عن عرض الشاشات، التابات، الـ Git، الـ Canvas، والـ Modals، وتستقبل حالتها من الـ Store.".to_string();
+        return "Interactive UI layer (React Components): renders screens, tabs, Git panel, Canvas, and modals wired to the central store.".to_string();
     }
     if g.contains("store") {
-        return "إدارة الحالة المركزية (Zustand Store): المنسّق الرئيسي اللي بيربط الواجهة بـ Tauri Backend، ويحفظ حالة التابات، الجلسات، الثيمات، والأذونات.".to_string();
+        return "Central state management (Zustand Store): coordinates UI state with the Tauri backend, managing tabs, sessions, themes, and permissions.".to_string();
     }
     if g.contains("lib") {
-        return "طبقة الأدوات والـ IPC Bridge: تحتوي على wrappers للتواصل مع Rust/Tauri، محرك الـ Themes، الأيقونات، وMonaco theme.".to_string();
+        return "Utilities & IPC Bridge: provides typed wrappers for Rust/Tauri commands, theme engine, SVG icons, and Monaco configuration.".to_string();
     }
     if g.contains("styles") {
-        return "نظام التصميم والـ Design Tokens: يعرّف الألوان، الخطوط، المسافات، والـ CSS لكل أوضاع التطبيق (IDE / ROLX / Canvas).".to_string();
+        return "Design System & CSS Tokens: defines colors, typography, spacing, and layout styles across IDE, ROLX, and Canvas modes.".to_string();
     }
     if g.contains("types") {
-        return "عقود البيانات المشتركة (TypeScript Interfaces): تضمن توافق شكل البيانات بين الـ Frontend والـ Rust Backend.".to_string();
+        return "Shared data contracts (TypeScript Interfaces): ensures strict type alignment between the React frontend and Rust backend.".to_string();
     }
     if g.contains("src-tauri/src") {
-        return "الـ Native Backend (Rust + Tauri v2): ينفّذ عمليات الملفات، Git، Terminal، الـ AI/ACP، مراقبة التغييرات، والـ Updater بأداء عالي.".to_string();
+        return "Native Backend (Rust + Tauri v2): executes filesystem ops, Git, dual-mode terminal, AI/ACP streaming, live watcher, and updater.".to_string();
     }
     if g == "root" {
-        return "إعدادات المشروع الأساسية (Config / Build / README): تربط بين Vite وTypeScript وGit وتوثّق تشغيل المشروع.".to_string();
+        return "Root project configuration (Vite, TypeScript, npm, Git, README): ties the workspace build and documentation together.".to_string();
     }
     let sym_hint = if !symbols.is_empty() {
-        format!(" أبرز العناصر: {}.", symbols.iter().take(3).cloned().collect::<Vec<_>>().join(", "))
+        format!(" Key exports: {}.", symbols.iter().take(3).cloned().collect::<Vec<_>>().join(", "))
     } else {
         String::new()
     };
     format!(
-        "وحدة {} ({}) تحتوي على {} ملف/ملفات.{}",
+        "{} module ({}) containing {} file(s).{}",
         group, category, file_count, sym_hint
     )
 }
@@ -374,36 +374,36 @@ pub fn analyze_repo_canvas(root: String) -> Result<RepoCanvasData, String> {
 fn describe_file(rel: &str, symbols: &[String], lines: usize) -> String {
     let name = rel.split('/').last().unwrap_or(rel).to_lowercase();
     if name.ends_with(".tsx") || name.ends_with(".jsx") {
-        let count = symbols.len();
         return format!(
-            "مكوّن واجهة React ({} سطر) يحتوي على {} عنصر/دالة مُصدّرة.",
-            lines, count
+            "React UI component ({} lines) with {} exported symbol(s).",
+            lines,
+            symbols.len()
         );
     }
     if name.ends_with(".rs") {
         return format!(
-            "وحدة Rust خلفية ({} سطر) تحتوي على {} دالة/struct عامة.",
+            "Rust backend module ({} lines) with {} public item(s).",
             lines,
             symbols.len()
         );
     }
     if name.ends_with(".css") {
-        return format!("ملف تنسيقات CSS / Design Tokens ({} سطر).", lines);
+        return format!("CSS stylesheet & design tokens ({} lines).", lines);
     }
     if name.ends_with(".ts") || name.ends_with(".js") {
         return format!(
-            "ملف منطق برمجي TypeScript/JS ({} سطر) يحتوي على {} عنصر.",
+            "TypeScript/JS logic module ({} lines) with {} exported item(s).",
             lines,
             symbols.len()
         );
     }
     if name.ends_with(".json") || name.ends_with(".toml") {
-        return format!("ملف إعدادات / configuration ({} سطر).", lines);
+        return format!("Configuration file ({} lines).", lines);
     }
     if name.ends_with(".md") {
-        return format!("ملف توثيق Markdown ({} سطر).", lines);
+        return format!("Markdown documentation ({} lines).", lines);
     }
-    format!("ملف {} ({} سطر).", rel, lines)
+    format!("File {} ({} lines).", rel, lines)
 }
 
 #[tauri::command]

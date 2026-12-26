@@ -23,6 +23,7 @@ import type {
 } from "../types/ide";
 import * as api from "../lib/tauri";
 import { applyThemeToDocument } from "../lib/themes";
+import { applyLanguageToDocument, type AppLanguage } from "../lib/i18n";
 
 interface IdeState {
   workspaceRoot: string;
@@ -55,6 +56,7 @@ interface IdeState {
   liveChanges: LiveFileChange[];
   followLiveFiles: boolean;
   themeId: string;
+  language: AppLanguage;
   githubRepo: string;
   appMode: "ide" | "codex" | "canvas";
   pinnedProjects: string[];
@@ -105,6 +107,7 @@ interface IdeState {
   setFollowLiveFiles: (follow: boolean) => void;
   handleLiveChanges: (changes: LiveFileChange[]) => Promise<void>;
   setTheme: (themeId: string) => void;
+  setLanguage: (lang: AppLanguage) => void;
   setGithubRepo: (repo: string) => void;
   setAppMode: (mode: "ide" | "codex" | "canvas") => void;
   toggleAppMode: () => void;
@@ -166,6 +169,7 @@ export const useIdeStore = create<IdeState>((set, get) => ({
   liveChanges: [],
   followLiveFiles: true,
   themeId: loadStored("racore_theme", "cursor-dark-modern"),
+  language: loadStored<AppLanguage>("racore_language", "en"),
   githubRepo: loadStored("racore_github_repo", "loayabdalslam/racore-ide"),
   appMode: loadStored<"ide" | "codex" | "canvas">("racore_app_mode", "ide"),
   pinnedProjects: loadStored<string[]>("racore_pinned_projects", []),
@@ -177,6 +181,7 @@ export const useIdeStore = create<IdeState>((set, get) => ({
 
   initWorkspace: async () => {
     applyThemeToDocument(get().themeId);
+    applyLanguageToDocument(get().language);
     const [cfg, cli, cwd, sessions] = await Promise.all([
       api.loadAiConfig().catch(() => api.DEFAULT_AI_CONFIG),
       api.detectCliAgents().catch(() => []),
@@ -839,6 +844,12 @@ export const useIdeStore = create<IdeState>((set, get) => ({
     applyThemeToDocument(themeId);
     localStorage.setItem("racore_theme", JSON.stringify(themeId));
     set({ themeId });
+  },
+
+  setLanguage: (lang: AppLanguage) => {
+    applyLanguageToDocument(lang);
+    localStorage.setItem("racore_language", JSON.stringify(lang));
+    set({ language: lang });
   },
 
   setGithubRepo: (repo: string) => {
