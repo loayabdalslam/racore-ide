@@ -115,7 +115,7 @@ export function TitleBar() {
             className={`mode-pill ${appMode === "codex" ? "active" : ""}`}
             onClick={() => setAppMode("codex")}
           >
-            Codex
+            ROLX
           </button>
         </div>
         <div className="layout-toggles">

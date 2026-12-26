@@ -223,7 +223,7 @@ export function CodexMode() {
                 What are we building today?
               </h2>
               <p style={{ fontSize: 13, color: "var(--text-muted)", maxWidth: 420, textAlign: "center" }}>
-                Work in focused Codex chat mode with your project context, or switch instantly to the full Cursor-style IDE anytime.
+                Work in focused ROLX chat mode with your project context, or switch instantly to the full Cursor-style IDE anytime.
               </p>
             </div>
           ) : (
@@ -271,7 +271,7 @@ export function CodexMode() {
             <textarea
               className="ai-textarea"
               style={{ minHeight: 64, fontSize: 13.5 }}
-              placeholder="Ask Codex to build a feature, explain code, or plan changes... (Enter to send)"
+              placeholder="Ask ROLX to build a feature, explain code, or plan changes... (Enter to send)"
               value={prompt}
               onChange={(e) => setPrompt(e.target.value)}
               onKeyDown={(e) => {
