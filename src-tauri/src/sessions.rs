@@ -232,6 +232,24 @@ pub fn save_racore_session(
 }
 
 #[tauri::command]
+pub fn rename_racore_session(path: String, new_title: String) -> Result<LoadedSession, String> {
+    let p = Path::new(&path);
+    if !p.exists() {
+        return Err(format!("Session file not found: {}", path));
+    }
+    let trimmed = new_title.trim();
+    if trimmed.is_empty() {
+        return Err("Session title cannot be empty.".to_string());
+    }
+    let raw = fs::read_to_string(p).map_err(|e| e.to_string())?;
+    let mut sess = serde_json::from_str::<LoadedSession>(&raw).map_err(|e| e.to_string())?;
+    sess.title = trimmed.to_string();
+    let json = serde_json::to_string_pretty(&sess).map_err(|e| e.to_string())?;
+    fs::write(p, json).map_err(|e| e.to_string())?;
+    Ok(sess)
+}
+
+#[tauri::command]
 pub fn delete_racore_session(path: String) -> Result<(), String> {
     let p = Path::new(&path);
     if !p.starts_with(racore_sessions_dir()) {

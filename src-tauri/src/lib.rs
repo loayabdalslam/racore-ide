@@ -47,6 +47,7 @@ pub fn run() {
             sessions::scan_local_sessions,
             sessions::load_local_session,
             sessions::save_racore_session,
+            sessions::rename_racore_session,
             sessions::delete_racore_session,
             skills::list_available_skills,
             skills::install_skill_to_project,

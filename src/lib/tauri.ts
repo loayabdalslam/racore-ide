@@ -346,6 +346,13 @@ export async function deleteRacoreSession(path: string) {
   return invoke<void>("delete_racore_session", { path });
 }
 
+export async function renameRacoreSession(path: string, newTitle: string) {
+  return invoke<import("../types/ide").LoadedSession>("rename_racore_session", {
+    path,
+    newTitle,
+  });
+}
+
 export async function listAvailableSkills(workspaceRoot: string) {
   if (!isTauri()) return [];
   return invoke<import("../types/ide").SkillItem[]>("list_available_skills", {

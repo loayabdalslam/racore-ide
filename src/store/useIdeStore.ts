@@ -92,6 +92,7 @@ interface IdeState {
   scanSessions: () => Promise<void>;
   openImportedSession: (path: string) => Promise<void>;
   saveCurrentSession: (title?: string) => Promise<void>;
+  renameSession: (path: string, newTitle: string) => Promise<void>;
   deleteSession: (path: string) => Promise<void>;
   refreshSkills: () => Promise<void>;
   installSkill: (skill: SkillItem) => Promise<void>;
@@ -670,6 +671,18 @@ export const useIdeStore = create<IdeState>((set, get) => ({
     if (saved) {
       set({ activeSessionId: saved.id, activeSessionTitle: saved.title });
       get().scanSessions();
+    }
+  },
+
+  renameSession: async (path: string, newTitle: string) => {
+    const trimmed = newTitle.trim();
+    if (!trimmed) return;
+    const updated = await api.renameRacoreSession(path, trimmed).catch(() => null);
+    if (updated) {
+      if (get().activeSessionId === updated.id) {
+        set({ activeSessionTitle: updated.title });
+      }
+      await get().scanSessions();
     }
   },
 
