@@ -164,16 +164,18 @@ export async function analyzeFolderCanvas(root: string, folder: string) {
 
 export async function runTerminalCommand(
   cwd: string,
-  command: string
-): Promise<{ stdout: string; stderr: string; exitCode: number }> {
+  command: string,
+  shell?: string
+): Promise<{ stdout: string; stderr: string; exitCode: number; shell?: string }> {
   if (!isTauri()) {
     return {
-      stdout: `[browser preview] ${command}\n`,
+      stdout: `[browser preview · ${shell ?? "powershell"}] ${command}\n`,
       stderr: "",
       exitCode: 0,
+      shell: shell ?? "powershell",
     };
   }
-  return invoke("run_terminal_command", { cwd, command });
+  return invoke("run_terminal_command", { cwd, command, shell: shell ?? null });
 }
 
 export const DEFAULT_AI_CONFIG: AiConfig = {

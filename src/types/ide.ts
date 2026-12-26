@@ -86,8 +86,19 @@ export interface TerminalEntry {
   stdout: string;
   stderr: string;
   exitCode: number;
+  shell?: string;
   timestamp: string;
 }
+
+export type ShellType =
+  | "powershell"
+  | "pwsh"
+  | "cmd"
+  | "bash"
+  | "wsl"
+  | "node"
+  | "python"
+  | "sh";
 
 export type AiBackendKind = "api" | "local" | "cli" | "acp";
 

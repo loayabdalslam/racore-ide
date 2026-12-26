@@ -15,6 +15,7 @@ import type {
   OpenTab,
   PendingPermissionRequest,
   PermissionPolicy,
+  ShellType,
   SidebarView,
   SkillItem,
   TerminalEntry,
@@ -37,6 +38,8 @@ interface IdeState {
   cursorPos: { line: number; col: number };
   terminalEntries: TerminalEntry[];
   terminalRunning: boolean;
+  terminalShell: ShellType;
+  terminalMode: "command" | "agentic";
   aiConfig: AiConfig;
   detectedCliAgents: DetectedCliAgent[];
   aiMode: AiMode;
@@ -71,7 +74,9 @@ interface IdeState {
   toggleSidebar: (view?: SidebarView) => void;
   toggleAiPane: () => void;
   toggleBottomPanel: (tab?: BottomPanelTab) => void;
-  runCommand: (command: string) => Promise<void>;
+  runCommand: (command: string, shellOverride?: ShellType) => Promise<void>;
+  setTerminalShell: (shell: ShellType) => void;
+  setTerminalMode: (mode: "command" | "agentic") => void;
   clearTerminal: () => void;
   setAiMode: (mode: AiMode) => void;
   setActiveAiProfile: (profileId: string) => Promise<void>;
@@ -137,6 +142,8 @@ export const useIdeStore = create<IdeState>((set, get) => ({
   cursorPos: { line: 1, col: 1 },
   terminalEntries: [],
   terminalRunning: false,
+  terminalShell: loadStored<ShellType>("racore_terminal_shell", "powershell"),
+  terminalMode: loadStored<"command" | "agentic">("racore_terminal_mode", "command"),
   aiConfig: api.DEFAULT_AI_CONFIG,
   detectedCliAgents: [],
   aiMode: "agent",
@@ -307,13 +314,14 @@ export const useIdeStore = create<IdeState>((set, get) => ({
     });
   },
 
-  runCommand: async (command: string) => {
+  runCommand: async (command: string, shellOverride?: ShellType) => {
     const cmd = command.trim();
     if (!cmd) return;
+    const shell = shellOverride ?? get().terminalShell;
 
     if (get().permissionPolicy.askBeforeShell) {
       const allowed = await get().requestPermission(
-        "Run Terminal Command",
+        `Run ${shell.toUpperCase()} Command`,
         `Allow executing this command inside your workspace?`,
         cmd
       );
@@ -323,7 +331,7 @@ export const useIdeStore = create<IdeState>((set, get) => ({
     const cwd = get().workspaceRoot || ".";
     set({ terminalRunning: true, bottomPanelOpen: true, bottomPanelTab: "terminal" });
     try {
-      const res = await api.runTerminalCommand(cwd, cmd);
+      const res = await api.runTerminalCommand(cwd, cmd, shell);
       set((s) => ({
         terminalRunning: false,
         terminalEntries: [
@@ -334,6 +342,7 @@ export const useIdeStore = create<IdeState>((set, get) => ({
             stdout: res.stdout,
             stderr: res.stderr,
             exitCode: res.exitCode,
+            shell,
             timestamp: new Date().toLocaleTimeString(),
           },
         ],
@@ -350,11 +359,22 @@ export const useIdeStore = create<IdeState>((set, get) => ({
             stdout: "",
             stderr: String(e),
             exitCode: 1,
+            shell,
             timestamp: new Date().toLocaleTimeString(),
           },
         ],
       }));
     }
+  },
+
+  setTerminalShell: (shell: ShellType) => {
+    localStorage.setItem("racore_terminal_shell", JSON.stringify(shell));
+    set({ terminalShell: shell });
+  },
+
+  setTerminalMode: (mode: "command" | "agentic") => {
+    localStorage.setItem("racore_terminal_mode", JSON.stringify(mode));
+    set({ terminalMode: mode });
   },
 
   clearTerminal: () => set({ terminalEntries: [] }),
