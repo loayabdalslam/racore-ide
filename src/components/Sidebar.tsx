@@ -371,15 +371,14 @@ export function Sidebar() {
             <div className="search-box-wrap">
               <input
                 className="dark-input"
-                placeholder="Filter Claude, Codex, Antigravity, Goose..."
+                placeholder="Filter saved Racore++ sessions..."
                 value={sessionFilter}
                 onChange={(e) => setSessionFilter(e.target.value)}
               />
             </div>
             {filteredSessions.length === 0 ? (
               <div className="sidebar-empty">
-                No local agent sessions detected yet. Click refresh to scan
-                Claude, Codex, Antigravity, Goose & Racore++.
+                No saved Racore++ sessions yet. Start a chat in Composer to save it here.
               </div>
             ) : (
               filteredSessions.map((sess) => (

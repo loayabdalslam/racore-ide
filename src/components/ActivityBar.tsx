@@ -54,7 +54,7 @@ export function ActivityBar() {
             scanSessions();
             toggleSidebar("sessions");
           }}
-          title="Import Local Agentic AI Sessions"
+          title="Saved Racore++ Sessions"
         >
           <History size={19} strokeWidth={1.6} />
         </button>

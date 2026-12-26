@@ -1,7 +1,6 @@
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::{Path, PathBuf};
-use walkdir::WalkDir;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -110,57 +109,11 @@ fn extract_jsonl_messages(path: &Path, limit: usize) -> Vec<SessionMessage> {
     out
 }
 
-fn scan_jsonl_dir(dir: &Path, agent: &str, max_sessions: usize) -> Vec<ImportedSessionSummary> {
-    if !dir.exists() {
-        return Vec::new();
-    }
-    let mut results = Vec::new();
-    for entry in WalkDir::new(dir).max_depth(5).into_iter().flatten() {
-        if results.len() >= max_sessions {
-            break;
-        }
-        let p = entry.path();
-        if !p.is_file() {
-            continue;
-        }
-        let ext = p.extension().and_then(|e| e.to_str()).unwrap_or("");
-        if ext != "jsonl" {
-            continue;
-        }
-        let msgs = extract_jsonl_messages(p, 80);
-        if msgs.is_empty() {
-            continue;
-        }
-        let title = msgs
-            .iter()
-            .find(|m| m.role == "user")
-            .map(|m| m.content.lines().next().unwrap_or("Session").chars().take(64).collect::<String>())
-            .unwrap_or_else(|| p.file_stem().and_then(|s| s.to_str()).unwrap_or("Session").to_string());
-        let preview = msgs
-            .last()
-            .map(|m| m.content.chars().take(120).collect::<String>())
-            .unwrap_or_default();
-
-        results.push(ImportedSessionSummary {
-            id: format!("{}-{}", agent, p.to_string_lossy()),
-            agent: agent.to_string(),
-            title,
-            preview,
-            path: p.to_string_lossy().to_string(),
-            updated_at: file_mtime_str(p),
-            message_count: msgs.len(),
-            editable: true,
-        });
-    }
-    results
-}
-
 #[tauri::command]
 pub fn scan_local_sessions() -> Vec<ImportedSessionSummary> {
-    let h = home();
     let mut all = Vec::new();
 
-    // 1. Racore++ saved sessions
+    // Racore++ native saved sessions only
     let rdir = racore_sessions_dir();
     if rdir.exists() {
         if let Ok(entries) = fs::read_dir(&rdir) {
@@ -190,31 +143,6 @@ pub fn scan_local_sessions() -> Vec<ImportedSessionSummary> {
                 }
             }
         }
-    }
-
-    // 2. Claude Code sessions
-    all.extend(scan_jsonl_dir(&h.join(".claude").join("projects"), "claude", 25));
-
-    // 3. Codex CLI sessions
-    all.extend(scan_jsonl_dir(&h.join(".codex").join("sessions"), "codex", 25));
-
-    // 4. Antigravity / Gemini brain transcripts
-    all.extend(scan_jsonl_dir(
-        &h.join(".gemini").join("antigravity").join("brain"),
-        "antigravity",
-        25,
-    ));
-
-    // 5. Goose sessions
-    let goose_cfg = h.join(".config").join("goose").join("sessions");
-    all.extend(scan_jsonl_dir(&goose_cfg, "goose", 15));
-    #[cfg(target_os = "windows")]
-    if let Some(appdata) = dirs::data_dir() {
-        all.extend(scan_jsonl_dir(
-            &appdata.join("Block").join("goose").join("sessions"),
-            "goose",
-            15,
-        ));
     }
 
     all.sort_by(|a, b| b.updated_at.cmp(&a.updated_at));
