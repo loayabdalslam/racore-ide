@@ -1446,6 +1446,147 @@ button {
   border-color: var(--border-strong);
 }
 
+/* Provider icon contrast: invert monochrome SVGs only in dark mode */
+.provider-icon-mono {
+  filter: invert(1) brightness(0.92);
+}
+html.theme-light .provider-icon-mono {
+  filter: none;
+}
+
+/* Light theme surface & text overrides */
+html.theme-light {
+  --bg-hover: rgba(0, 0, 0, 0.05);
+  --bg-active: rgba(0, 0, 0, 0.09);
+  --bg-selection: rgba(37, 99, 235, 0.14);
+  --bg-tab-inactive: #f0f0f3;
+  --bg-tab-active: #ffffff;
+}
+
+html.theme-light .command-center-pill,
+html.theme-light .secondary-btn,
+html.theme-light .ai-pill-select,
+html.theme-light .ai-composer-box,
+html.theme-light .welcome-card,
+html.theme-light .ai-code-block {
+  background: var(--bg-elevated);
+  border-color: var(--border-default);
+  color: var(--text-primary);
+}
+
+html.theme-light .command-center-pill:hover,
+html.theme-light .secondary-btn:hover,
+html.theme-light .ai-pill-select:hover,
+html.theme-light .welcome-card:hover {
+  background: #ececef;
+  border-color: var(--border-strong);
+}
+
+html.theme-light .ai-code-header {
+  background: #f0f0f3;
+  color: #52525b;
+}
+
+html.theme-light .ai-code-pre {
+  background: #fafafa;
+  color: #18181b;
+}
+
+html.theme-light .ai-msg-assistant {
+  color: #18181b;
+}
+
+html.theme-light .kbd {
+  background: #e5e7eb;
+  border-color: #d1d5db;
+  color: #3f3f46;
+}
+
+html.theme-light .term-input-row {
+  background: #f4f4f5;
+}
+
+html.theme-light .terminal-body,
+html.theme-light .term-stdout {
+  color: #18181b;
+}
+
+html.theme-light .term-cmd {
+  color: #0f766e;
+}
+
+html.theme-light .term-stderr {
+  color: #b91c1c;
+}
+
+html.theme-light .win-btn:hover {
+  background: rgba(0, 0, 0, 0.08);
+}
+
+html.theme-light .canvas-stage {
+  background-image: radial-gradient(rgba(0, 0, 0, 0.12) 1px, transparent 1px);
+}
+
+/* Redesigned sleek Group & Sort controls bar */
+.rolx-toolbar-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.rolx-select-box {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-default);
+  border-radius: 7px;
+  padding: 4px 8px;
+  transition: border-color 0.12s, background 0.12s;
+}
+.rolx-select-box:hover {
+  border-color: var(--border-strong);
+  background: var(--bg-hover);
+}
+
+.rolx-select {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  border: none;
+  outline: none;
+  color: var(--text-primary);
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.rolx-select option {
+  background: var(--bg-modal);
+  color: var(--text-primary);
+}
+
+/* ROLX Built-in Live Browser Preview Split Pane */
+.rolx-preview-pane {
+  width: 46%;
+  min-width: 320px;
+  border-left: 1px solid var(--border-default);
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-editor);
+}
+
+.rolx-preview-bar {
+  height: 44px;
+  padding: 0 10px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border-bottom: 1px solid var(--border-subtle);
+  background: var(--bg-sidebar);
+  flex-shrink: 0;
+}
+
 /* Universal File Previewer */
 .preview-stage {
   height: 100%;

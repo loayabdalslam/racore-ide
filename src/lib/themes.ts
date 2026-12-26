@@ -211,5 +211,12 @@ export function applyThemeToDocument(themeId: string): IdeTheme {
   for (const [key, val] of Object.entries(theme.vars)) {
     root.style.setProperty(key, val);
   }
+  if (theme.isDark) {
+    root.classList.add("dark");
+    root.classList.remove("theme-light");
+  } else {
+    root.classList.remove("dark");
+    root.classList.add("theme-light");
+  }
   return theme;
 }

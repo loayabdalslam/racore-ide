@@ -269,7 +269,8 @@ export function AiPane() {
               >
                 {aiConfig.profiles.map((p) => (
                   <option key={p.id} value={p.id}>
-                    {p.name} · {p.kind.toUpperCase()}
+                    {p.name}
+                    {p.model && p.model !== "acp" ? ` · ${p.model}` : ""} ({p.kind.toUpperCase()})
                   </option>
                 ))}
               </select>

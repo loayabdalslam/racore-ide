@@ -286,6 +286,15 @@ export function SettingsModal() {
                 {(selected.kind === "cli" || selected.kind === "acp") && (
                   <>
                     <div className="field-group">
+                      <label className="field-label">Model Display Name (shown in chat & selectors)</label>
+                      <input
+                        className="dark-input"
+                        value={selected.model}
+                        onChange={(e) => handlePatch({ model: e.target.value })}
+                        placeholder="e.g. gemini-2.5-pro / claude-sonnet-4 / gpt-5-codex"
+                      />
+                    </div>
+                    <div className="field-group">
                       <label className="field-label">
                         {selected.kind === "acp" ? "ACP Script Command / HTTP Endpoint" : "CLI Agent Executable"}
                       </label>

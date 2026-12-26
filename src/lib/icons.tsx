@@ -209,12 +209,12 @@ export function ProviderIcon({
       alt={info.key}
       width={size}
       height={size}
+      className={info.mono ? "provider-icon-mono" : "provider-icon"}
       style={{
         width: size,
         height: size,
         objectFit: "contain",
         flexShrink: 0,
-        filter: info.mono ? "invert(1) brightness(0.92)" : undefined,
       }}
     />
   );

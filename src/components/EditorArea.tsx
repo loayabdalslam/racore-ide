@@ -25,6 +25,7 @@ export function EditorArea() {
     tabs,
     activeTabPath,
     workspaceRoot,
+    themeId,
     setActiveTab,
     closeTab,
     updateTabContent,
@@ -53,7 +54,7 @@ export function EditorArea() {
 
   const handleMount: OnMount = (editor, monaco) => {
     defineCursorDarkTheme(monaco);
-    monaco.editor.setTheme(CURSOR_DARK_THEME_NAME);
+    monaco.editor.setTheme(themeId === "light-minimal" ? "vs" : CURSOR_DARK_THEME_NAME);
     editor.onDidChangeCursorPosition((e) => {
       setCursorPos(e.position.lineNumber, e.position.column);
     });
@@ -185,7 +186,7 @@ export function EditorArea() {
             path={activeTab.path}
             language={activeTab.language}
             value={activeTab.content}
-            theme={CURSOR_DARK_THEME_NAME}
+            theme={themeId === "light-minimal" ? "vs" : CURSOR_DARK_THEME_NAME}
             onMount={handleMount}
             beforeMount={(monaco) => defineCursorDarkTheme(monaco)}
             onChange={(value) => updateTabContent(activeTab.path, value ?? "")}

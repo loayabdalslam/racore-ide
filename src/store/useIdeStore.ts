@@ -54,6 +54,7 @@ interface IdeState {
   themeId: string;
   githubRepo: string;
   appMode: "ide" | "codex" | "canvas";
+  pinnedProjects: string[];
   permissionPolicy: PermissionPolicy;
   pendingPermission: PendingPermissionRequest | null;
   commandPaletteMode: "files" | "commands" | null;
@@ -102,6 +103,7 @@ interface IdeState {
   setGithubRepo: (repo: string) => void;
   setAppMode: (mode: "ide" | "codex" | "canvas") => void;
   toggleAppMode: () => void;
+  togglePinProject: (projectName: string) => void;
   updatePermissionPolicy: (patch: Partial<PermissionPolicy>) => void;
   requestPermission: (title: string, description: string, command?: string) => Promise<boolean>;
   answerPermission: (allowed: boolean, rememberWorkspace: boolean) => void;
@@ -158,7 +160,8 @@ export const useIdeStore = create<IdeState>((set, get) => ({
   followLiveFiles: true,
   themeId: loadStored("racore_theme", "cursor-dark-modern"),
   githubRepo: loadStored("racore_github_repo", "loayabdalslam/racore-ide"),
-  appMode: loadStored<"ide" | "codex">("racore_app_mode", "ide"),
+  appMode: loadStored<"ide" | "codex" | "canvas">("racore_app_mode", "ide"),
+  pinnedProjects: loadStored<string[]>("racore_pinned_projects", []),
   permissionPolicy: loadStored("racore_permissions", defaultPolicy),
   pendingPermission: null,
   commandPaletteMode: null,
@@ -456,15 +459,20 @@ export const useIdeStore = create<IdeState>((set, get) => ({
     };
 
     const requestId = `req-${Date.now()}-${uid()}`;
+    const modelLabel =
+      profile.model && profile.model !== "acp"
+        ? `${profile.name} · ${profile.model}`
+        : profile.name;
+
     const assistantMsg: ChatMessage = {
       id: requestId,
       role: "assistant",
       content: "",
       thinking: "",
       toolEvents: [],
-      statusText: `Connecting to ${profile.name}...`,
+      statusText: `Connecting to ${modelLabel}...`,
       streaming: true,
-      backendLabel: `${profile.name} (${profile.kind.toUpperCase()})`,
+      backendLabel: `${modelLabel} (${profile.kind.toUpperCase()})`,
       mode: aiMode,
       createdAt: new Date().toLocaleTimeString(),
     };
@@ -784,6 +792,15 @@ export const useIdeStore = create<IdeState>((set, get) => ({
     ];
     const idx = order.indexOf(get().appMode);
     get().setAppMode(order[(idx + 1) % order.length]);
+  },
+
+  togglePinProject: (projectName: string) => {
+    const cur = get().pinnedProjects;
+    const next = cur.includes(projectName)
+      ? cur.filter((p) => p !== projectName)
+      : [...cur, projectName];
+    localStorage.setItem("racore_pinned_projects", JSON.stringify(next));
+    set({ pinnedProjects: next });
   },
 
   updatePermissionPolicy: (patch: Partial<PermissionPolicy>) => {

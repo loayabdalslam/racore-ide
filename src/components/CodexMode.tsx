@@ -14,6 +14,13 @@ import {
   Pencil,
   Clock,
   ArrowDownAZ,
+  Pin,
+  Globe,
+  RotateCw,
+  ExternalLink,
+  X,
+  Layers,
+  ArrowUpDown,
 } from "lucide-react";
 import { AgentBadgeIcon, ProviderIcon, RacoreLogo } from "../lib/icons";
 import { useIdeStore } from "../store/useIdeStore";
@@ -25,7 +32,6 @@ type GroupByMode = "project" | "ai" | "time" | "name";
 type SortByMode = "newest" | "name" | "messages";
 
 function getTimeBucket(updatedAt: string): string {
-  // updatedAt format: "YYYY-MM-DD HH:MM"
   const today = new Date();
   const iso = (d: Date) => d.toISOString().slice(0, 10);
   const datePart = (updatedAt || "").slice(0, 10);
@@ -57,6 +63,8 @@ export function CodexMode() {
     aiLoading,
     aiMode,
     aiConfig,
+    pinnedProjects,
+    togglePinProject,
     setAiMode,
     setActiveAiProfile,
     sendChatMessage,
@@ -82,6 +90,13 @@ export function CodexMode() {
   const [editingTitle, setEditingTitle] = useState("");
   const [editingHeader, setEditingHeader] = useState(false);
   const [headerDraft, setHeaderDraft] = useState("");
+
+  // Built-in Live Browser Preview state
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [previewUrl, setPreviewUrl] = useState("http://localhost:1420");
+  const [previewInput, setPreviewInput] = useState("http://localhost:1420");
+  const [iframeKey, setIframeKey] = useState(0);
+
   const endRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -89,10 +104,13 @@ export function CodexMode() {
   }, [aiMessages, aiLoading]);
 
   const folderName = workspaceRoot
-    ? workspaceRoot.split(/[/\\]/).filter(Boolean).pop()
+    ? workspaceRoot.split(/[/\\]/).filter(Boolean).pop() || "Project"
     : "No project";
 
   const activeSessionObj = localSessions.find((s) => s.id === activeSessionId);
+  const activeProfile =
+    aiConfig.profiles.find((p) => p.id === aiConfig.activeProfileId) ??
+    aiConfig.profiles[0];
 
   const grouped = useMemo(() => {
     const q = filter.toLowerCase().trim();
@@ -121,11 +139,31 @@ export function CodexMode() {
     if (groupBy === "time") {
       const order = ["Today", "Yesterday", "Last 7 Days", "Older"];
       keys.sort((a, b) => order.indexOf(a) - order.indexOf(b));
+    } else if (groupBy === "project") {
+      keys.sort((a, b) => {
+        const ap = pinnedProjects.includes(a) ? 0 : 1;
+        const bp = pinnedProjects.includes(b) ? 0 : 1;
+        if (ap !== bp) return ap - bp;
+        return a.localeCompare(b);
+      });
     } else {
       keys.sort((a, b) => a.localeCompare(b));
     }
     return { map, keys };
-  }, [localSessions, filter, groupBy, sortBy]);
+  }, [localSessions, filter, groupBy, sortBy, pinnedProjects]);
+
+  const allProjects = useMemo(() => {
+    const set = new Set<string>();
+    if (folderName !== "No project") set.add(folderName);
+    for (const s of localSessions) {
+      if (s.projectName) set.add(s.projectName);
+    }
+    for (const p of pinnedProjects) set.add(p);
+    return Array.from(set);
+  }, [folderName, localSessions, pinnedProjects]);
+
+  const pinnedList = allProjects.filter((p) => pinnedProjects.includes(p));
+  const regularProjects = allProjects.filter((p) => !pinnedProjects.includes(p));
 
   const handleSend = async () => {
     const text = prompt.trim();
@@ -153,14 +191,113 @@ export function CodexMode() {
     setCollapsed((c) => ({ ...c, [key]: !c[key] }));
   };
 
+  const navigatePreview = () => {
+    let url = previewInput.trim();
+    if (!url) return;
+    if (!/^https?:\/\//i.test(url)) {
+      url = `http://${url}`;
+    }
+    setPreviewUrl(url);
+    setPreviewInput(url);
+    setIframeKey((k) => k + 1);
+  };
+
   return (
     <div className="codex-shell">
-      {/* Left Sessions Sidebar */}
+      {/* Left Sidebar: Pinned Projects, Projects, Redesigned Controls, Grouped Sessions */}
       <aside className="codex-sidebar">
         <button className="codex-new-btn" onClick={() => clearChat()}>
           <Plus size={14} />
           <span>New Thread</span>
         </button>
+
+        {/* Pinned Projects & Projects Strip */}
+        <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+          {pinnedList.length > 0 && (
+            <>
+              <div
+                style={{
+                  fontSize: 10,
+                  fontWeight: 700,
+                  textTransform: "uppercase",
+                  letterSpacing: "0.06em",
+                  color: "var(--text-muted)",
+                  padding: "2px 4px",
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 4,
+                }}
+              >
+                <Pin size={10} color="var(--accent-blue)" /> Pinned Projects
+              </div>
+              {pinnedList.map((proj) => (
+                <div
+                  key={`pin-${proj}`}
+                  className="codex-session-item"
+                  style={{ padding: "5px 7px", background: "var(--bg-hover)" }}
+                  onClick={() => setFilter(filter === proj ? "" : proj)}
+                >
+                  <Folder size={13} color="var(--accent-blue)" />
+                  <span style={{ flex: 1, fontSize: 12, fontWeight: 500, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                    {proj}
+                  </span>
+                  <button
+                    className="icon-btn"
+                    style={{ width: 18, height: 18, color: "var(--accent-blue)" }}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      togglePinProject(proj);
+                    }}
+                    title="Unpin project"
+                  >
+                    <Pin size={11} />
+                  </button>
+                </div>
+              ))}
+            </>
+          )}
+
+          {regularProjects.length > 0 && (
+            <>
+              <div
+                style={{
+                  fontSize: 10,
+                  fontWeight: 700,
+                  textTransform: "uppercase",
+                  letterSpacing: "0.06em",
+                  color: "var(--text-muted)",
+                  padding: "4px 4px 2px",
+                }}
+              >
+                Projects
+              </div>
+              {regularProjects.slice(0, 4).map((proj) => (
+                <div
+                  key={`proj-${proj}`}
+                  className="codex-session-item"
+                  style={{ padding: "4px 7px" }}
+                  onClick={() => setFilter(filter === proj ? "" : proj)}
+                >
+                  <Folder size={12} color="var(--text-muted)" />
+                  <span style={{ flex: 1, fontSize: 11.5, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                    {proj}
+                  </span>
+                  <button
+                    className="tab-close"
+                    style={{ width: 18, height: 18 }}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      togglePinProject(proj);
+                    }}
+                    title="Pin project"
+                  >
+                    <Pin size={10} />
+                  </button>
+                </div>
+              ))}
+            </>
+          )}
+        </div>
 
         <input
           className="dark-input"
@@ -169,40 +306,42 @@ export function CodexMode() {
           onChange={(e) => setFilter(e.target.value)}
         />
 
-        {/* Group By & Sort Controls */}
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 5 }}>
-          <select
-            className="ai-pill-select"
-            style={{ maxWidth: "none", fontSize: 10.5 }}
-            value={groupBy}
-            onChange={(e) => {
-              const v = e.target.value as GroupByMode;
-              setGroupBy(v);
-              localStorage.setItem("rolx_group_by", v);
-            }}
-            title="Group sessions by"
-          >
-            <option value="project">Group: Project</option>
-            <option value="ai">Group: AI</option>
-            <option value="time">Group: Time</option>
-            <option value="name">Group: Name</option>
-          </select>
+        {/* Redesigned sleek Group By & Sort bar */}
+        <div className="rolx-toolbar-row">
+          <div className="rolx-select-box" title="Group sessions by">
+            <Layers size={12} color="var(--text-muted)" style={{ flexShrink: 0 }} />
+            <select
+              className="rolx-select"
+              value={groupBy}
+              onChange={(e) => {
+                const v = e.target.value as GroupByMode;
+                setGroupBy(v);
+                localStorage.setItem("rolx_group_by", v);
+              }}
+            >
+              <option value="project">Project</option>
+              <option value="ai">AI</option>
+              <option value="time">Time</option>
+              <option value="name">Name</option>
+            </select>
+          </div>
 
-          <select
-            className="ai-pill-select"
-            style={{ maxWidth: "none", fontSize: 10.5 }}
-            value={sortBy}
-            onChange={(e) => {
-              const v = e.target.value as SortByMode;
-              setSortBy(v);
-              localStorage.setItem("rolx_sort_by", v);
-            }}
-            title="Sort sessions"
-          >
-            <option value="newest">Sort: Newest</option>
-            <option value="name">Sort: A–Z</option>
-            <option value="messages">Sort: Msgs</option>
-          </select>
+          <div className="rolx-select-box" title="Sort sessions">
+            <ArrowUpDown size={12} color="var(--text-muted)" style={{ flexShrink: 0 }} />
+            <select
+              className="rolx-select"
+              value={sortBy}
+              onChange={(e) => {
+                const v = e.target.value as SortByMode;
+                setSortBy(v);
+                localStorage.setItem("rolx_sort_by", v);
+              }}
+            >
+              <option value="newest">Newest</option>
+              <option value="name">A–Z</option>
+              <option value="messages">Msgs</option>
+            </select>
+          </div>
         </div>
 
         {/* Collapsible Grouped Dropdown List */}
@@ -217,7 +356,6 @@ export function CodexMode() {
               const items = grouped.map[key];
               return (
                 <div key={key} style={{ marginBottom: 6 }}>
-                  {/* Collapsible Folder Header */}
                   <button
                     onClick={() => toggleGroup(key)}
                     style={{
@@ -252,7 +390,6 @@ export function CodexMode() {
                     </span>
                   </button>
 
-                  {/* Group Items */}
                   {isOpen && (
                     <div style={{ paddingLeft: 8, display: "flex", flexDirection: "column", gap: 2, marginTop: 2 }}>
                       {items.map((sess) => {
@@ -351,12 +488,12 @@ export function CodexMode() {
             onClick={() => setSettingsOpen(true)}
           >
             <Settings size={13} />
-            <span>Backends, ACP & Themes</span>
+            <span>Models, ACP & Themes</span>
           </button>
         </div>
       </aside>
 
-      {/* Right Main Chat Area */}
+      {/* Main Chat Area */}
       <section className="codex-main">
         <header className="codex-header">
           <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0, flex: 1 }}>
@@ -366,7 +503,7 @@ export function CodexMode() {
                 autoFocus
                 dir="auto"
                 className="dark-input"
-                style={{ maxWidth: 340, padding: "2px 8px", fontSize: 13 }}
+                style={{ maxWidth: 320, padding: "2px 8px", fontSize: 13 }}
                 value={headerDraft}
                 onChange={(e) => setHeaderDraft(e.target.value)}
                 onKeyDown={(e) => {
@@ -401,13 +538,25 @@ export function CodexMode() {
             )}
             <span className="badge badge-api">{folderName}</span>
           </div>
-          <button
-            className="secondary-btn"
-            onClick={() => setAppMode("ide")}
-            title="Switch back to IDE Mode (Ctrl+Shift+M)"
-          >
-            <Code2 size={13} /> Open in IDE
-          </button>
+
+          <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+            <button
+              className={previewOpen ? "primary-btn" : "secondary-btn"}
+              style={{ padding: "4px 10px", fontSize: 11.5 }}
+              onClick={() => setPreviewOpen((v) => !v)}
+              title="Toggle Built-in Browser Preview"
+            >
+              <Globe size={13} /> Preview
+            </button>
+            <button
+              className="secondary-btn"
+              style={{ padding: "4px 10px", fontSize: 11.5 }}
+              onClick={() => setAppMode("ide")}
+              title="Switch back to IDE Mode (Ctrl+Shift+M)"
+            >
+              <Code2 size={13} /> IDE
+            </button>
+          </div>
         </header>
 
         <div className="codex-messages-wrap">
@@ -418,7 +567,7 @@ export function CodexMode() {
                 What are we building today?
               </h2>
               <p style={{ fontSize: 13, color: "var(--text-muted)", maxWidth: 420, textAlign: "center" }}>
-                Work in focused ROLX chat mode with your project context, or switch instantly to the full Cursor-style IDE anytime.
+                Work in focused ROLX chat mode with live browser preview, or switch instantly to the full Cursor-style IDE anytime.
               </p>
             </div>
           ) : (
@@ -432,7 +581,9 @@ export function CodexMode() {
                   {msg.role === "assistant" && msg.backendLabel && (
                     <div className="ai-msg-meta" style={{ marginBottom: 6 }}>
                       <ProviderIcon name={msg.backendLabel} size={14} />
-                      <span>{msg.backendLabel}</span>
+                      <span style={{ fontWeight: 500, color: "var(--text-secondary)" }}>
+                        {msg.backendLabel}
+                      </span>
                       <span>· {msg.createdAt}</span>
                     </div>
                   )}
@@ -459,7 +610,7 @@ export function CodexMode() {
             <textarea
               dir="auto"
               className="ai-textarea"
-              style={{ minHeight: 64, fontSize: 13.5 }}
+              style={{ minHeight: 62, fontSize: 13.5 }}
               placeholder="Ask ROLX to build a feature, explain code, or plan changes... (Enter to send)"
               value={prompt}
               onChange={(e) => setPrompt(e.target.value)}
@@ -472,27 +623,36 @@ export function CodexMode() {
             />
             <div className="ai-composer-footer">
               <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-                <select
-                  className="ai-pill-select"
-                  value={aiMode}
-                  onChange={(e) => setAiMode(e.target.value as AiMode)}
-                >
-                  <option value="agent">Agent</option>
-                  <option value="ask">Ask</option>
-                  <option value="plan">Plan</option>
-                </select>
-                <select
-                  className="ai-pill-select"
-                  style={{ maxWidth: 220 }}
-                  value={aiConfig.activeProfileId}
-                  onChange={(e) => setActiveAiProfile(e.target.value)}
-                >
-                  {aiConfig.profiles.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name} · {p.kind.toUpperCase()}
-                    </option>
-                  ))}
-                </select>
+                <div className="rolx-select-box" style={{ padding: "3px 8px" }}>
+                  <select
+                    className="rolx-select"
+                    value={aiMode}
+                    onChange={(e) => setAiMode(e.target.value as AiMode)}
+                  >
+                    <option value="agent">Agent</option>
+                    <option value="ask">Ask</option>
+                    <option value="plan">Plan</option>
+                  </select>
+                </div>
+
+                <div className="rolx-select-box" style={{ padding: "3px 8px", maxWidth: 280 }}>
+                  <ProviderIcon
+                    name={`${activeProfile?.name ?? ""} ${activeProfile?.model ?? ""} ${activeProfile?.command ?? ""}`}
+                    size={13}
+                  />
+                  <select
+                    className="rolx-select"
+                    value={aiConfig.activeProfileId}
+                    onChange={(e) => setActiveAiProfile(e.target.value)}
+                  >
+                    {aiConfig.profiles.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name}
+                        {p.model && p.model !== "acp" ? ` · ${p.model}` : ""} ({p.kind.toUpperCase()})
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </div>
               <button
                 className="send-btn"
@@ -506,6 +666,56 @@ export function CodexMode() {
           </div>
         </div>
       </section>
+
+      {/* Built-in Live Browser Preview Split Pane */}
+      {previewOpen && (
+        <aside className="rolx-preview-pane">
+          <div className="rolx-preview-bar">
+            <button
+              className="icon-btn"
+              onClick={() => setIframeKey((k) => k + 1)}
+              title="Reload Preview"
+            >
+              <RotateCw size={13} />
+            </button>
+            <input
+              className="dark-input"
+              style={{ flex: 1, padding: "4px 8px", fontSize: 11.5, fontFamily: "var(--font-mono)" }}
+              value={previewInput}
+              onChange={(e) => setPreviewInput(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && navigatePreview()}
+              placeholder="http://localhost:3000"
+            />
+            <a
+              className="icon-btn"
+              href={previewUrl}
+              target="_blank"
+              rel="noreferrer"
+              title="Open in External Browser"
+            >
+              <ExternalLink size={13} />
+            </a>
+            <button
+              className="icon-btn"
+              onClick={() => setPreviewOpen(false)}
+              title="Close Preview"
+            >
+              <X size={14} />
+            </button>
+          </div>
+          <iframe
+            key={iframeKey}
+            title="ROLX Live Preview"
+            src={previewUrl}
+            style={{
+              flex: 1,
+              width: "100%",
+              border: "none",
+              background: "#ffffff",
+            }}
+          />
+        </aside>
+      )}
     </div>
   );
 }
