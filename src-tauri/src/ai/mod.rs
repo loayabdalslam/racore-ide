@@ -54,6 +54,8 @@ pub struct AiBackendProfile {
     pub model: String,
     pub command: String,
     pub args: Vec<String>,
+    #[serde(default)]
+    pub thinking_level: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -78,6 +80,7 @@ impl Default for AiConfig {
                     model: "qwen2.5-coder:7b".to_string(),
                     command: String::new(),
                     args: Vec::new(),
+                    thinking_level: Some("medium".to_string()),
                 },
                 AiBackendProfile {
                     id: "openai-api".to_string(),
@@ -89,6 +92,7 @@ impl Default for AiConfig {
                     model: "gpt-4.1".to_string(),
                     command: String::new(),
                     args: Vec::new(),
+                    thinking_level: Some("medium".to_string()),
                 },
                 AiBackendProfile {
                     id: "anthropic-api".to_string(),
@@ -100,6 +104,7 @@ impl Default for AiConfig {
                     model: "claude-sonnet-4-20250514".to_string(),
                     command: String::new(),
                     args: Vec::new(),
+                    thinking_level: Some("medium".to_string()),
                 },
                 AiBackendProfile {
                     id: "openrouter-api".to_string(),
@@ -111,6 +116,7 @@ impl Default for AiConfig {
                     model: "anthropic/claude-sonnet-4".to_string(),
                     command: String::new(),
                     args: Vec::new(),
+                    thinking_level: Some("medium".to_string()),
                 },
                 AiBackendProfile {
                     id: "cli-claude".to_string(),
@@ -122,6 +128,7 @@ impl Default for AiConfig {
                     model: "claude".to_string(),
                     command: "claude".to_string(),
                     args: vec!["-p".to_string()],
+                    thinking_level: Some("medium".to_string()),
                 },
                 AiBackendProfile {
                     id: "cli-codex".to_string(),
@@ -133,6 +140,7 @@ impl Default for AiConfig {
                     model: "codex".to_string(),
                     command: "codex".to_string(),
                     args: vec!["exec".to_string()],
+                    thinking_level: Some("medium".to_string()),
                 },
                 AiBackendProfile {
                     id: "cli-gemini".to_string(),
@@ -144,6 +152,7 @@ impl Default for AiConfig {
                     model: "gemini".to_string(),
                     command: "gemini".to_string(),
                     args: vec!["-p".to_string()],
+                    thinking_level: Some("medium".to_string()),
                 },
                 AiBackendProfile {
                     id: "acp-default".to_string(),
@@ -155,6 +164,7 @@ impl Default for AiConfig {
                     model: "acp".to_string(),
                     command: "npx".to_string(),
                     args: vec!["-y".to_string(), "@zed-industries/claude-code-acp".to_string()],
+                    thinking_level: Some("medium".to_string()),
                 },
             ],
         }

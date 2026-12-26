@@ -21,10 +21,11 @@ import {
   X,
   Layers,
   ArrowUpDown,
+  Brain,
 } from "lucide-react";
 import { AgentBadgeIcon, ProviderIcon, RacoreLogo } from "../lib/icons";
 import { useIdeStore } from "../store/useIdeStore";
-import type { AiMode, ImportedSessionSummary } from "../types/ide";
+import type { AiMode, ImportedSessionSummary, ThinkingLevel } from "../types/ide";
 import { StreamDetails } from "./StreamDetails";
 import { MarkdownRenderer } from "./MarkdownRenderer";
 
@@ -666,41 +667,64 @@ export function CodexMode() {
 
                 {/* Dynamic Model Picker + Live Fetch Button */}
                 {activeProfile && (
-                  <div className="rolx-select-box" style={{ padding: "3px 8px", maxWidth: 230 }}>
-                    <select
-                      className="rolx-select"
-                      value={activeProfile.model}
-                      onChange={(e) =>
-                        updateAiProfile({ ...activeProfile, model: e.target.value })
-                      }
-                      title="Select Model"
-                    >
-                      {Array.from(
-                        new Set([
-                          activeProfile.model,
-                          ...(providerModels[activeProfile.id] ?? []),
-                        ])
-                      )
-                        .filter(Boolean)
-                        .map((m) => (
-                          <option key={m} value={m}>
-                            {m}
-                          </option>
-                        ))}
-                    </select>
-                    <button
-                      className="icon-btn"
-                      style={{ width: 18, height: 18 }}
-                      onClick={async () => {
-                        setFetchingModels(true);
-                        await fetchModelsForProfile(activeProfile.id).catch(() => {});
-                        setFetchingModels(false);
-                      }}
-                      title="Fetch all available models from provider"
-                    >
-                      <RotateCw size={11} className={fetchingModels ? "spin" : ""} />
-                    </button>
-                  </div>
+                  <>
+                    <div className="rolx-select-box" style={{ padding: "3px 8px", maxWidth: 220 }}>
+                      <select
+                        className="rolx-select"
+                        value={activeProfile.model}
+                        onChange={(e) =>
+                          updateAiProfile({ ...activeProfile, model: e.target.value })
+                        }
+                        title="Select Model"
+                      >
+                        {Array.from(
+                          new Set([
+                            activeProfile.model,
+                            ...(providerModels[activeProfile.id] ?? []),
+                          ])
+                        )
+                          .filter(Boolean)
+                          .map((m) => (
+                            <option key={m} value={m}>
+                              {m}
+                            </option>
+                          ))}
+                      </select>
+                      <button
+                        className="icon-btn"
+                        style={{ width: 18, height: 18 }}
+                        onClick={async () => {
+                          setFetchingModels(true);
+                          await fetchModelsForProfile(activeProfile.id).catch(() => {});
+                          setFetchingModels(false);
+                        }}
+                        title="Fetch all available models from provider"
+                      >
+                        <RotateCw size={11} className={fetchingModels ? "spin" : ""} />
+                      </button>
+                    </div>
+
+                    {/* Thinking Level Picker */}
+                    <div className="rolx-select-box" style={{ padding: "3px 8px" }} title="Thinking / Reasoning Level">
+                      <Brain size={12} color="#c586c0" style={{ flexShrink: 0 }} />
+                      <select
+                        className="rolx-select"
+                        value={activeProfile.thinkingLevel ?? "medium"}
+                        onChange={(e) =>
+                          updateAiProfile({
+                            ...activeProfile,
+                            thinkingLevel: e.target.value as ThinkingLevel,
+                          })
+                        }
+                      >
+                        <option value="off">Off</option>
+                        <option value="low">Low</option>
+                        <option value="medium">Medium</option>
+                        <option value="high">High</option>
+                        <option value="xhigh">XHigh</option>
+                      </select>
+                    </div>
+                  </>
                 )}
               </div>
               <button

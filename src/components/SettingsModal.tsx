@@ -4,9 +4,9 @@ import { checkGithubUpdate, fetchLocalModels, testAcpConnection } from "../lib/t
 import { IDE_THEMES } from "../lib/themes";
 import { ProviderIcon } from "../lib/icons";
 import { useIdeStore } from "../store/useIdeStore";
-import type { AcpTestResult, AiBackendKind, AiBackendProfile, UpdateCheckResult } from "../types/ide";
+import type { AcpTestResult, AiBackendKind, AiBackendProfile, ThinkingLevel, UpdateCheckResult } from "../types/ide";
 
-type SettingsTab = "backends" | "themes" | "permissions" | "updater";
+type SettingsTab = "backends" | "usage" | "themes" | "permissions" | "updater";
 
 export function SettingsModal() {
   const {
@@ -14,6 +14,8 @@ export function SettingsModal() {
     setSettingsOpen,
     workspaceRoot,
     aiConfig,
+    aiUsage,
+    resetAiUsage,
     setActiveAiProfile,
     updateAiProfile,
     addAiProfile,
@@ -148,6 +150,7 @@ export function SettingsModal() {
               {(
                 [
                   ["backends", "AI & ACP"],
+                  ["usage", "Usage"],
                   ["themes", "Themes"],
                   ["permissions", "Permissions"],
                   ["updater", "Updater"],
@@ -235,6 +238,21 @@ export function SettingsModal() {
                 <div className="field-group">
                   <label className="field-label">Profile Name</label>
                   <input className="dark-input" value={selected.name} onChange={(e) => handlePatch({ name: e.target.value })} />
+                </div>
+
+                <div className="field-group">
+                  <label className="field-label">Thinking / Reasoning Level</label>
+                  <select
+                    className="dark-input"
+                    value={selected.thinkingLevel ?? "medium"}
+                    onChange={(e) => handlePatch({ thinkingLevel: e.target.value as ThinkingLevel })}
+                  >
+                    <option value="off">Off (Fastest)</option>
+                    <option value="low">Low</option>
+                    <option value="medium">Medium (Balanced)</option>
+                    <option value="high">High (Deep Reasoning)</option>
+                    <option value="xhigh">XHigh (Exhaustive)</option>
+                  </select>
                 </div>
 
                 {(selected.kind === "api" || selected.kind === "local") && (
@@ -373,6 +391,68 @@ export function SettingsModal() {
                     </div>
                   </>
                 )}
+              </div>
+            )}
+          </div>
+        )}
+
+        {tab === "usage" && (
+          <div className="settings-content">
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <h3 style={{ fontSize: 14 }}>AI Usage & Token Consumption</h3>
+              <button className="secondary-btn" onClick={() => resetAiUsage()}>
+                <Trash2 size={12} /> Reset Usage
+              </button>
+            </div>
+            {Object.keys(aiUsage).length === 0 ? (
+              <div style={{ fontSize: 12.5, color: "var(--text-muted)" }}>
+                No usage recorded yet. Send a message with any AI provider to start tracking tokens & requests.
+              </div>
+            ) : (
+              <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                {Object.values(aiUsage)
+                  .sort((a, b) => b.totalTokens - a.totalTokens)
+                  .map((u) => {
+                    const maxTok = Math.max(
+                      1,
+                      ...Object.values(aiUsage).map((x) => x.totalTokens)
+                    );
+                    const pct = Math.round((u.totalTokens / maxTok) * 100);
+                    return (
+                      <div
+                        key={u.profileId}
+                        style={{
+                          padding: 12,
+                          borderRadius: 8,
+                          background: "var(--bg-card)",
+                          border: "1px solid var(--border-default)",
+                          display: "flex",
+                          flexDirection: "column",
+                          gap: 6,
+                        }}
+                      >
+                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                          <div style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+                            <ProviderIcon name={`${u.name} ${u.model}`} size={16} />
+                            <strong>{u.name}</strong>
+                            <span className="badge badge-api">{u.model}</span>
+                          </div>
+                          <span style={{ fontSize: 12, fontWeight: 600 }}>
+                            {u.totalTokens.toLocaleString()} tokens
+                          </span>
+                        </div>
+                        <div style={{ height: 6, borderRadius: 999, background: "var(--bg-hover)", overflow: "hidden" }}>
+                          <div style={{ height: "100%", width: `${pct}%`, background: "var(--accent-blue)", borderRadius: 999 }} />
+                        </div>
+                        <div style={{ fontSize: 11, color: "var(--text-muted)", display: "flex", gap: 14 }}>
+                          <span>Requests: {u.requests}</span>
+                          <span>In: {u.inputTokens.toLocaleString()}</span>
+                          <span>Out: {u.outputTokens.toLocaleString()}</span>
+                          <span>Last: {u.lastUsed}</span>
+                        </div>
+                      </div>
+                    );
+                  })}
               </div>
             )}
           </div>

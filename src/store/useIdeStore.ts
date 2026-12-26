@@ -4,6 +4,7 @@ import type {
   AiConfig,
   AiMode,
   AiStreamEvent,
+  AiUsageRecord,
   BottomPanelTab,
   ChatMessage,
   DetectedCliAgent,
@@ -43,6 +44,7 @@ interface IdeState {
   aiConfig: AiConfig;
   detectedCliAgents: DetectedCliAgent[];
   providerModels: Record<string, string[]>;
+  aiUsage: Record<string, AiUsageRecord>;
   aiMode: AiMode;
   aiMessages: ChatMessage[];
   aiLoading: boolean;
@@ -83,6 +85,7 @@ interface IdeState {
   setAiMode: (mode: AiMode) => void;
   setActiveAiProfile: (profileId: string) => Promise<void>;
   fetchModelsForProfile: (profileId?: string) => Promise<string[]>;
+  resetAiUsage: () => void;
   updateAiProfile: (profile: AiBackendProfile) => Promise<void>;
   addAiProfile: (profile: AiBackendProfile) => Promise<void>;
   removeAiProfile: (profileId: string) => Promise<void>;
@@ -152,6 +155,7 @@ export const useIdeStore = create<IdeState>((set, get) => ({
   aiConfig: api.DEFAULT_AI_CONFIG,
   detectedCliAgents: [],
   providerModels: {},
+  aiUsage: loadStored<Record<string, AiUsageRecord>>("racore_ai_usage", {}),
   aiMode: "agent",
   aiMessages: [],
   aiLoading: false,
@@ -410,6 +414,11 @@ export const useIdeStore = create<IdeState>((set, get) => ({
     return models;
   },
 
+  resetAiUsage: () => {
+    localStorage.setItem("racore_ai_usage", JSON.stringify({}));
+    set({ aiUsage: {} });
+  },
+
   updateAiProfile: async (profile: AiBackendProfile) => {
     const cur = get().aiConfig;
     const next: AiConfig = {
@@ -513,12 +522,25 @@ export const useIdeStore = create<IdeState>((set, get) => ({
       contextBlock = `\n\nActive file (${activeTab.name}):\n\`\`\`${activeTab.language}\n${activeTab.content.slice(0, 12000)}\n\`\`\``;
     }
 
+    const level = profile.thinkingLevel ?? "medium";
+    const thinkingHint =
+      level === "off"
+        ? ""
+        : level === "low"
+          ? " Keep reasoning brief and fast."
+          : level === "medium"
+            ? " Think carefully before answering."
+            : level === "high"
+              ? " Perform deep step-by-step reasoning before answering."
+              : " Perform exhaustive, maximum-depth reasoning and verify edge cases before answering.";
+
     const modeHint =
-      aiMode === "agent"
+      (aiMode === "agent"
         ? "You are an autonomous coding agent inside Racore++, a Cursor-like IDE. Provide concise, complete, ready-to-apply code blocks."
         : aiMode === "plan"
           ? "You are a software architect. Produce a clear, concise step-by-step implementation plan."
-          : "You are a senior coding assistant answering questions concisely with accurate code snippets.";
+          : "You are a senior coding assistant answering questions concisely with accurate code snippets.") +
+      thinkingHint;
 
     const payloadMessages = [...aiMessages, userMsg].map((m, idx, arr) => ({
       role: m.role,
@@ -541,8 +563,34 @@ export const useIdeStore = create<IdeState>((set, get) => ({
         requestId,
         sessionKey,
       });
+      const finalReply =
+        get().aiMessages.find((m) => m.id === requestId)?.content || reply;
+      // Track approximate token usage per AI provider
+      const estIn = Math.max(
+        1,
+        Math.round(payloadMessages.reduce((s, m) => s + m.content.length, 0) / 4)
+      );
+      const estOut = Math.max(1, Math.round(finalReply.length / 4));
+      const curUsage = get().aiUsage;
+      const prev = curUsage[profile.id];
+      const nextUsage: Record<string, AiUsageRecord> = {
+        ...curUsage,
+        [profile.id]: {
+          profileId: profile.id,
+          name: profile.name,
+          model: profile.model || profile.kind,
+          requests: (prev?.requests ?? 0) + 1,
+          inputTokens: (prev?.inputTokens ?? 0) + estIn,
+          outputTokens: (prev?.outputTokens ?? 0) + estOut,
+          totalTokens: (prev?.totalTokens ?? 0) + estIn + estOut,
+          lastUsed: new Date().toLocaleTimeString(),
+        },
+      };
+      localStorage.setItem("racore_ai_usage", JSON.stringify(nextUsage));
+
       set((s) => ({
         aiLoading: false,
+        aiUsage: nextUsage,
         aiMessages: s.aiMessages.map((m) =>
           m.id === requestId
             ? {

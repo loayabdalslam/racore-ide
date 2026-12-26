@@ -9,6 +9,7 @@ export function StatusBar() {
     activeTabPath,
     cursorPos,
     aiConfig,
+    aiUsage,
     followLiveFiles,
     setFollowLiveFiles,
     liveChanges,
@@ -19,6 +20,9 @@ export function StatusBar() {
   const activeProfile =
     aiConfig.profiles.find((p) => p.id === aiConfig.activeProfileId) ??
     aiConfig.profiles[0];
+  const usageEntry = activeProfile ? aiUsage[activeProfile.id] : undefined;
+  const fmtTok = (n: number) =>
+    n >= 1000 ? `${(n / 1000).toFixed(1)}k tok` : `${n} tok`;
 
   return (
     <footer className="statusbar">
@@ -67,6 +71,7 @@ export function StatusBar() {
           <ProviderIcon name={`${activeProfile?.name ?? ""} ${activeProfile?.model ?? ""} ${activeProfile?.command ?? ""}`} size={12} />
           <span>
             {activeProfile?.name} ({activeProfile?.kind.toUpperCase()})
+            {usageEntry ? ` · ${fmtTok(usageEntry.totalTokens)}` : ""}
           </span>
         </div>
       </div>

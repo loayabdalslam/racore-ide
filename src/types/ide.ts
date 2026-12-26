@@ -102,6 +102,8 @@ export type ShellType =
 
 export type AiBackendKind = "api" | "local" | "cli" | "acp";
 
+export type ThinkingLevel = "off" | "low" | "medium" | "high" | "xhigh";
+
 export interface AiBackendProfile {
   id: string;
   name: string;
@@ -112,6 +114,18 @@ export interface AiBackendProfile {
   model: string;
   command: string;
   args: string[];
+  thinkingLevel?: ThinkingLevel;
+}
+
+export interface AiUsageRecord {
+  profileId: string;
+  name: string;
+  model: string;
+  requests: number;
+  inputTokens: number;
+  outputTokens: number;
+  totalTokens: number;
+  lastUsed: string;
 }
 
 export interface AiConfig {

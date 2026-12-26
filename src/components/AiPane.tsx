@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import { useIdeStore } from "../store/useIdeStore";
 import { ProviderIcon } from "../lib/icons";
-import type { AiMode } from "../types/ide";
+import type { AiMode, ThinkingLevel } from "../types/ide";
 import { StreamDetails } from "./StreamDetails";
 import { MarkdownRenderer } from "./MarkdownRenderer";
 
@@ -322,6 +322,23 @@ export function AiPane() {
                   >
                     <Loader2 size={11} className={fetchingModels ? "spin" : ""} />
                   </button>
+                  <select
+                    className="ai-pill-select"
+                    value={activeProfile.thinkingLevel ?? "medium"}
+                    onChange={(e) =>
+                      updateAiProfile({
+                        ...activeProfile,
+                        thinkingLevel: e.target.value as ThinkingLevel,
+                      })
+                    }
+                    title="Thinking Level"
+                  >
+                    <option value="off">Think: Off</option>
+                    <option value="low">Think: Low</option>
+                    <option value="medium">Think: Med</option>
+                    <option value="high">Think: High</option>
+                    <option value="xhigh">Think: XHigh</option>
+                  </select>
                 </div>
               )}
             </div>
