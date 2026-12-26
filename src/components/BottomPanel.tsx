@@ -3,6 +3,7 @@ import { Trash2, X, Loader2, Sparkles, Terminal, Play } from "lucide-react";
 import { sendAiPrompt } from "../lib/tauri";
 import { useIdeStore } from "../store/useIdeStore";
 import type { ShellType } from "../types/ide";
+import { ThemedSelect } from "./ThemedSelect";
 
 const SHELL_OPTIONS: { id: ShellType; label: string; prompt: string }[] = [
   { id: "powershell", label: "PowerShell", prompt: "PS" },
@@ -159,19 +160,16 @@ export function BottomPanel() {
               </div>
 
               {/* Shell Type Selector */}
-              <select
-                className="ai-pill-select"
+              <ThemedSelect
                 value={terminalShell}
-                onChange={(e) => setTerminalShell(e.target.value as ShellType)}
+                placement="down"
                 title="Select Shell Type"
-                style={{ fontSize: 10.5, padding: "2px 6px" }}
-              >
-                {SHELL_OPTIONS.map((sh) => (
-                  <option key={sh.id} value={sh.id}>
-                    {sh.label}
-                  </option>
-                ))}
-              </select>
+                options={SHELL_OPTIONS.map((sh) => ({
+                  value: sh.id,
+                  label: sh.label,
+                }))}
+                onChange={(v) => setTerminalShell(v as ShellType)}
+              />
 
               <button
                 className="icon-btn"

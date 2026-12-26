@@ -28,6 +28,7 @@ import { useIdeStore } from "../store/useIdeStore";
 import type { AiMode, ImportedSessionSummary, ThinkingLevel } from "../types/ide";
 import { StreamDetails } from "./StreamDetails";
 import { MarkdownRenderer } from "./MarkdownRenderer";
+import { ThemedSelect } from "./ThemedSelect";
 
 type GroupByMode = "project" | "ai" | "time" | "name";
 type SortByMode = "newest" | "name" | "messages";
@@ -317,42 +318,44 @@ export function CodexMode() {
           onChange={(e) => setFilter(e.target.value)}
         />
 
-        {/* Redesigned sleek Group By & Sort bar */}
+        {/* Redesigned sleek Group By & Sort bar (100% custom ThemedSelect) */}
         <div className="rolx-toolbar-row">
-          <div className="rolx-select-box" title="Group sessions by">
-            <Layers size={12} color="var(--text-muted)" style={{ flexShrink: 0 }} />
-            <select
-              className="rolx-select"
-              value={groupBy}
-              onChange={(e) => {
-                const v = e.target.value as GroupByMode;
-                setGroupBy(v);
-                localStorage.setItem("rolx_group_by", v);
-              }}
-            >
-              <option value="project">Project</option>
-              <option value="ai">AI</option>
-              <option value="time">Time</option>
-              <option value="name">Name</option>
-            </select>
-          </div>
+          <ThemedSelect
+            fullWidth
+            value={groupBy}
+            prefixIcon={<Layers size={12} />}
+            title="Group sessions by"
+            placement="down"
+            options={[
+              { value: "project", label: "Project", icon: <Folder size={12} color="var(--accent-blue)" /> },
+              { value: "ai", label: "AI", icon: <Sparkles size={12} color="#c586c0" /> },
+              { value: "time", label: "Time", icon: <Clock size={12} color="#4ec9b0" /> },
+              { value: "name", label: "Name", icon: <ArrowDownAZ size={12} color="#dcdcaa" /> },
+            ]}
+            onChange={(v) => {
+              const mode = v as GroupByMode;
+              setGroupBy(mode);
+              localStorage.setItem("rolx_group_by", mode);
+            }}
+          />
 
-          <div className="rolx-select-box" title="Sort sessions">
-            <ArrowUpDown size={12} color="var(--text-muted)" style={{ flexShrink: 0 }} />
-            <select
-              className="rolx-select"
-              value={sortBy}
-              onChange={(e) => {
-                const v = e.target.value as SortByMode;
-                setSortBy(v);
-                localStorage.setItem("rolx_sort_by", v);
-              }}
-            >
-              <option value="newest">Newest</option>
-              <option value="name">A–Z</option>
-              <option value="messages">Msgs</option>
-            </select>
-          </div>
+          <ThemedSelect
+            fullWidth
+            value={sortBy}
+            prefixIcon={<ArrowUpDown size={12} />}
+            title="Sort sessions"
+            placement="down"
+            options={[
+              { value: "newest", label: "Newest" },
+              { value: "name", label: "A–Z" },
+              { value: "messages", label: "Most Msgs" },
+            ]}
+            onChange={(v) => {
+              const mode = v as SortByMode;
+              setSortBy(mode);
+              localStorage.setItem("rolx_sort_by", mode);
+            }}
+          />
         </div>
 
         {/* Collapsible Grouped Dropdown List */}
@@ -634,65 +637,67 @@ export function CodexMode() {
             />
             <div className="ai-composer-footer">
               <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-                <div className="rolx-select-box" style={{ padding: "3px 8px" }}>
-                  <select
-                    className="rolx-select"
-                    value={aiMode}
-                    onChange={(e) => setAiMode(e.target.value as AiMode)}
-                  >
-                    <option value="agent">Agent</option>
-                    <option value="ask">Ask</option>
-                    <option value="plan">Plan</option>
-                  </select>
-                </div>
+                <ThemedSelect
+                  value={aiMode}
+                  placement="up"
+                  title="Mode"
+                  options={[
+                    { value: "agent", label: "Agent" },
+                    { value: "ask", label: "Ask" },
+                    { value: "plan", label: "Plan" },
+                  ]}
+                  onChange={(v) => setAiMode(v as AiMode)}
+                />
 
-                <div className="rolx-select-box" style={{ padding: "3px 8px", maxWidth: 220 }}>
-                  <ProviderIcon
-                    name={`${activeProfile?.name ?? ""} ${activeProfile?.model ?? ""} ${activeProfile?.command ?? ""}`}
-                    size={13}
-                  />
-                  <select
-                    className="rolx-select"
-                    value={aiConfig.activeProfileId}
-                    onChange={(e) => setActiveAiProfile(e.target.value)}
-                    title="Select Provider"
-                  >
-                    {aiConfig.profiles.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.name} ({p.kind.toUpperCase()})
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                <ThemedSelect
+                  value={aiConfig.activeProfileId}
+                  placement="up"
+                  maxWidth={220}
+                  title="Select Provider"
+                  options={aiConfig.profiles.map((p) => ({
+                    value: p.id,
+                    label: p.name,
+                    sub: p.kind.toUpperCase(),
+                    icon: (
+                      <ProviderIcon
+                        name={`${p.name} ${p.model} ${p.command}`}
+                        size={14}
+                      />
+                    ),
+                  }))}
+                  onChange={(id) => setActiveAiProfile(id)}
+                />
 
                 {/* Dynamic Model Picker + Live Fetch Button */}
                 {activeProfile && (
                   <>
-                    <div className="rolx-select-box" style={{ padding: "3px 8px", maxWidth: 220 }}>
-                      <select
-                        className="rolx-select"
+                    <div style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+                      <ThemedSelect
                         value={activeProfile.model}
-                        onChange={(e) =>
-                          updateAiProfile({ ...activeProfile, model: e.target.value })
-                        }
+                        placement="up"
+                        maxWidth={190}
                         title="Select Model"
-                      >
-                        {Array.from(
+                        options={Array.from(
                           new Set([
                             activeProfile.model,
                             ...(providerModels[activeProfile.id] ?? []),
                           ])
                         )
                           .filter(Boolean)
-                          .map((m) => (
-                            <option key={m} value={m}>
-                              {m}
-                            </option>
-                          ))}
-                      </select>
+                          .map((m) => ({ value: m, label: m }))}
+                        onChange={(m) =>
+                          updateAiProfile({ ...activeProfile, model: m })
+                        }
+                      />
                       <button
                         className="icon-btn"
-                        style={{ width: 18, height: 18 }}
+                        style={{
+                          width: 28,
+                          height: 28,
+                          border: "1px solid var(--border-default)",
+                          borderRadius: 7,
+                          background: "var(--bg-elevated)",
+                        }}
                         onClick={async () => {
                           setFetchingModels(true);
                           await fetchModelsForProfile(activeProfile.id).catch(() => {});
@@ -700,30 +705,30 @@ export function CodexMode() {
                         }}
                         title="Fetch all available models from provider"
                       >
-                        <RotateCw size={11} className={fetchingModels ? "spin" : ""} />
+                        <RotateCw size={12} className={fetchingModels ? "spin" : ""} />
                       </button>
                     </div>
 
                     {/* Thinking Level Picker */}
-                    <div className="rolx-select-box" style={{ padding: "3px 8px" }} title="Thinking / Reasoning Level">
-                      <Brain size={12} color="#c586c0" style={{ flexShrink: 0 }} />
-                      <select
-                        className="rolx-select"
-                        value={activeProfile.thinkingLevel ?? "medium"}
-                        onChange={(e) =>
-                          updateAiProfile({
-                            ...activeProfile,
-                            thinkingLevel: e.target.value as ThinkingLevel,
-                          })
-                        }
-                      >
-                        <option value="off">Off</option>
-                        <option value="low">Low</option>
-                        <option value="medium">Medium</option>
-                        <option value="high">High</option>
-                        <option value="xhigh">XHigh</option>
-                      </select>
-                    </div>
+                    <ThemedSelect
+                      value={activeProfile.thinkingLevel ?? "medium"}
+                      placement="up"
+                      prefixIcon={<Brain size={12} color="#c586c0" />}
+                      title="Thinking / Reasoning Level"
+                      options={[
+                        { value: "off", label: "Off" },
+                        { value: "low", label: "Low" },
+                        { value: "medium", label: "Medium" },
+                        { value: "high", label: "High" },
+                        { value: "xhigh", label: "XHigh" },
+                      ]}
+                      onChange={(lvl) =>
+                        updateAiProfile({
+                          ...activeProfile,
+                          thinkingLevel: lvl as ThinkingLevel,
+                        })
+                      }
+                    />
                   </>
                 )}
               </div>

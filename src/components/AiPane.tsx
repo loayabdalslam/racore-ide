@@ -15,6 +15,7 @@ import { ProviderIcon } from "../lib/icons";
 import type { AiMode, ThinkingLevel } from "../types/ide";
 import { StreamDetails } from "./StreamDetails";
 import { MarkdownRenderer } from "./MarkdownRenderer";
+import { ThemedSelect } from "./ThemedSelect";
 
 interface CodeSegment {
   type: "text" | "code";
@@ -263,83 +264,74 @@ export function AiPane() {
           />
 
           <div className="ai-composer-footer">
-            <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-              <select
-                className="ai-pill-select"
+            <div style={{ display: "flex", alignItems: "center", gap: 5, flexWrap: "wrap" }}>
+              <ThemedSelect
                 value={aiMode}
-                onChange={(e) => setAiMode(e.target.value as AiMode)}
+                placement="up"
                 title="AI Mode"
-              >
-                <option value="agent">Agent</option>
-                <option value="ask">Ask</option>
-                <option value="plan">Plan</option>
-              </select>
-              <select
-                className="ai-pill-select"
+                options={[
+                  { value: "agent", label: "Agent" },
+                  { value: "ask", label: "Ask" },
+                  { value: "plan", label: "Plan" },
+                ]}
+                onChange={(v) => setAiMode(v as AiMode)}
+              />
+              <ThemedSelect
                 value={aiConfig.activeProfileId}
-                onChange={(e) => setActiveAiProfile(e.target.value)}
+                placement="up"
+                maxWidth={165}
                 title="Select AI Provider"
-              >
-                {aiConfig.profiles.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name} ({p.kind.toUpperCase()})
-                  </option>
-                ))}
-              </select>
+                options={aiConfig.profiles.map((p) => ({
+                  value: p.id,
+                  label: p.name,
+                  sub: p.kind.toUpperCase(),
+                  icon: (
+                    <ProviderIcon
+                      name={`${p.name} ${p.model} ${p.command}`}
+                      size={13}
+                    />
+                  ),
+                }))}
+                onChange={(id) => setActiveAiProfile(id)}
+              />
               {activeProfile && (
-                <div style={{ display: "inline-flex", alignItems: "center", gap: 3 }}>
-                  <select
-                    className="ai-pill-select"
-                    style={{ maxWidth: 150 }}
+                <>
+                  <ThemedSelect
                     value={activeProfile.model}
-                    onChange={(e) =>
-                      updateAiProfile({ ...activeProfile, model: e.target.value })
-                    }
+                    placement="up"
+                    maxWidth={135}
                     title="Select Model"
-                  >
-                    {Array.from(
+                    options={Array.from(
                       new Set([
                         activeProfile.model,
                         ...(providerModels[activeProfile.id] ?? []),
                       ])
                     )
                       .filter(Boolean)
-                      .map((m) => (
-                        <option key={m} value={m}>
-                          {m}
-                        </option>
-                      ))}
-                  </select>
-                  <button
-                    className="icon-btn"
-                    style={{ width: 20, height: 20 }}
-                    onClick={async () => {
-                      setFetchingModels(true);
-                      await fetchModelsForProfile(activeProfile.id).catch(() => {});
-                      setFetchingModels(false);
-                    }}
-                    title="Fetch models from provider"
-                  >
-                    <Loader2 size={11} className={fetchingModels ? "spin" : ""} />
-                  </button>
-                  <select
-                    className="ai-pill-select"
+                      .map((m) => ({ value: m, label: m }))}
+                    onChange={(m) =>
+                      updateAiProfile({ ...activeProfile, model: m })
+                    }
+                  />
+                  <ThemedSelect
                     value={activeProfile.thinkingLevel ?? "medium"}
-                    onChange={(e) =>
+                    placement="up"
+                    title="Thinking Level"
+                    options={[
+                      { value: "off", label: "Off" },
+                      { value: "low", label: "Low" },
+                      { value: "medium", label: "Med" },
+                      { value: "high", label: "High" },
+                      { value: "xhigh", label: "XHigh" },
+                    ]}
+                    onChange={(lvl) =>
                       updateAiProfile({
                         ...activeProfile,
-                        thinkingLevel: e.target.value as ThinkingLevel,
+                        thinkingLevel: lvl as ThinkingLevel,
                       })
                     }
-                    title="Thinking Level"
-                  >
-                    <option value="off">Think: Off</option>
-                    <option value="low">Think: Low</option>
-                    <option value="medium">Think: Med</option>
-                    <option value="high">Think: High</option>
-                    <option value="xhigh">Think: XHigh</option>
-                  </select>
-                </div>
+                  />
+                </>
               )}
             </div>
 
