@@ -1,0 +1,159 @@
+export interface FileNode {
+  name: string;
+  path: string;
+  isDir: boolean;
+  children?: FileNode[];
+}
+
+export interface SearchMatch {
+  path: string;
+  relativePath: string;
+  line: number;
+  column: number;
+  preview: string;
+}
+
+export interface FlatFileEntry {
+  name: string;
+  path: string;
+  relativePath: string;
+}
+
+export interface GitChange {
+  status: string;
+  path: string;
+}
+
+export interface GitSummary {
+  isRepo: boolean;
+  branch: string;
+  changes: GitChange[];
+}
+
+export interface TerminalEntry {
+  id: string;
+  command: string;
+  stdout: string;
+  stderr: string;
+  exitCode: number;
+  timestamp: string;
+}
+
+export type AiBackendKind = "api" | "local" | "cli" | "acp";
+
+export interface AiBackendProfile {
+  id: string;
+  name: string;
+  kind: AiBackendKind;
+  protocol: "openai" | "anthropic" | "ollama" | "custom";
+  baseUrl: string;
+  apiKey: string;
+  model: string;
+  command: string;
+  args: string[];
+}
+
+export interface AiConfig {
+  activeProfileId: string;
+  profiles: AiBackendProfile[];
+}
+
+export interface DetectedCliAgent {
+  id: string;
+  label: string;
+  command: string;
+  installed: boolean;
+}
+
+export type AiMode = "agent" | "ask" | "plan";
+
+export interface ChatMessage {
+  id: string;
+  role: "user" | "assistant";
+  content: string;
+  backendLabel?: string;
+  mode?: AiMode;
+  createdAt: string;
+  isError?: boolean;
+}
+
+export interface OpenTab {
+  path: string;
+  name: string;
+  content: string;
+  savedContent: string;
+  language: string;
+  dirty: boolean;
+}
+
+export type SidebarView = "explorer" | "search" | "git" | "agents" | "sessions" | "skills";
+export type BottomPanelTab = "terminal" | "problems" | "output";
+
+export interface ImportedSessionSummary {
+  id: string;
+  agent: string;
+  title: string;
+  preview: string;
+  path: string;
+  updatedAt: string;
+  messageCount: number;
+  editable: boolean;
+}
+
+export interface LoadedSession {
+  id: string;
+  agent: string;
+  title: string;
+  path: string;
+  messages: { role: string; content: string }[];
+}
+
+export interface SkillItem {
+  id: string;
+  name: string;
+  description: string;
+  source: string;
+  path: string;
+  installedInProject: boolean;
+  contentPreview: string;
+}
+
+export interface AcpTestResult {
+  ok: boolean;
+  latencyMs: number;
+  protocolVersion: string;
+  agentInfo: string;
+  capabilities: string;
+  message: string;
+}
+
+export interface UpdateCheckResult {
+  currentVersion: string;
+  latestVersion: string;
+  updateAvailable: boolean;
+  releaseUrl: string;
+  releaseNotes: string;
+  publishedAt: string;
+}
+
+export interface LiveFileChange {
+  path: string;
+  relativePath: string;
+  kind: string;
+  modifiedMs: number;
+}
+
+export interface PermissionPolicy {
+  askBeforeShell: boolean;
+  askBeforeAcpSpawn: boolean;
+  askBeforeSkillInstall: boolean;
+  trustedWorkspaces: string[];
+}
+
+export interface PendingPermissionRequest {
+  id: string;
+  title: string;
+  description: string;
+  command?: string;
+  resolve: (allowed: boolean, rememberWorkspace: boolean) => void;
+}

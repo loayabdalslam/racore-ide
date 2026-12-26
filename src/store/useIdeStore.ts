@@ -1,0 +1,675 @@
+import { create } from "zustand";
+import type {
+  AiBackendProfile,
+  AiConfig,
+  AiMode,
+  BottomPanelTab,
+  ChatMessage,
+  DetectedCliAgent,
+  FileNode,
+  FlatFileEntry,
+  GitSummary,
+  ImportedSessionSummary,
+  LiveFileChange,
+  OpenTab,
+  PendingPermissionRequest,
+  PermissionPolicy,
+  SidebarView,
+  SkillItem,
+  TerminalEntry,
+} from "../types/ide";
+import * as api from "../lib/tauri";
+import { applyThemeToDocument } from "../lib/themes";
+
+interface IdeState {
+  workspaceRoot: string;
+  fileTree: FileNode[];
+  flatFiles: FlatFileEntry[];
+  gitSummary: GitSummary;
+  sidebarOpen: boolean;
+  sidebarView: SidebarView;
+  aiPaneOpen: boolean;
+  bottomPanelOpen: boolean;
+  bottomPanelTab: BottomPanelTab;
+  tabs: OpenTab[];
+  activeTabPath: string | null;
+  cursorPos: { line: number; col: number };
+  terminalEntries: TerminalEntry[];
+  terminalRunning: boolean;
+  aiConfig: AiConfig;
+  detectedCliAgents: DetectedCliAgent[];
+  aiMode: AiMode;
+  aiMessages: ChatMessage[];
+  aiLoading: boolean;
+  activeSessionId: string | null;
+  activeSessionTitle: string;
+  localSessions: ImportedSessionSummary[];
+  skills: SkillItem[];
+  liveChanges: LiveFileChange[];
+  followLiveFiles: boolean;
+  themeId: string;
+  githubRepo: string;
+  permissionPolicy: PermissionPolicy;
+  pendingPermission: PendingPermissionRequest | null;
+  commandPaletteMode: "files" | "commands" | null;
+  inlineEditOpen: boolean;
+  settingsOpen: boolean;
+
+  initWorkspace: () => Promise<void>;
+  openWorkspaceFolder: (root?: string) => Promise<void>;
+  refreshWorkspace: () => Promise<void>;
+  openFile: (path: string, name?: string) => Promise<void>;
+  closeTab: (path: string) => void;
+  setActiveTab: (path: string) => void;
+  updateTabContent: (path: string, content: string) => void;
+  saveActiveTab: () => Promise<void>;
+  createEntry: (parentDir: string, name: string, isDir: boolean) => Promise<void>;
+  deleteEntry: (path: string) => Promise<void>;
+  setCursorPos: (line: number, col: number) => void;
+  toggleSidebar: (view?: SidebarView) => void;
+  toggleAiPane: () => void;
+  toggleBottomPanel: (tab?: BottomPanelTab) => void;
+  runCommand: (command: string) => Promise<void>;
+  clearTerminal: () => void;
+  setAiMode: (mode: AiMode) => void;
+  setActiveAiProfile: (profileId: string) => Promise<void>;
+  updateAiProfile: (profile: AiBackendProfile) => Promise<void>;
+  addAiProfile: (profile: AiBackendProfile) => Promise<void>;
+  removeAiProfile: (profileId: string) => Promise<void>;
+  refreshCliAgents: () => Promise<void>;
+  sendChatMessage: (text: string, includeActiveFile: boolean) => Promise<void>;
+  updateChatMessageContent: (id: string, content: string) => void;
+  clearChat: () => void;
+  applyCodeToActiveTab: (code: string) => void;
+  scanSessions: () => Promise<void>;
+  openImportedSession: (path: string) => Promise<void>;
+  saveCurrentSession: (title?: string) => Promise<void>;
+  deleteSession: (path: string) => Promise<void>;
+  refreshSkills: () => Promise<void>;
+  installSkill: (skill: SkillItem) => Promise<void>;
+  setFollowLiveFiles: (follow: boolean) => void;
+  handleLiveChanges: (changes: LiveFileChange[]) => Promise<void>;
+  setTheme: (themeId: string) => void;
+  setGithubRepo: (repo: string) => void;
+  updatePermissionPolicy: (patch: Partial<PermissionPolicy>) => void;
+  requestPermission: (title: string, description: string, command?: string) => Promise<boolean>;
+  answerPermission: (allowed: boolean, rememberWorkspace: boolean) => void;
+  setCommandPaletteMode: (mode: "files" | "commands" | null) => void;
+  setInlineEditOpen: (open: boolean) => void;
+  setSettingsOpen: (open: boolean) => void;
+}
+
+const uid = () => Math.random().toString(36).slice(2, 10);
+
+const loadStored = <T,>(key: string, fallback: T): T => {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as T) : fallback;
+  } catch {
+    return fallback;
+  }
+};
+
+const defaultPolicy: PermissionPolicy = {
+  askBeforeShell: true,
+  askBeforeAcpSpawn: true,
+  askBeforeSkillInstall: true,
+  trustedWorkspaces: [],
+};
+
+export const useIdeStore = create<IdeState>((set, get) => ({
+  workspaceRoot: "",
+  fileTree: [],
+  flatFiles: [],
+  gitSummary: { isRepo: false, branch: "", changes: [] },
+  sidebarOpen: true,
+  sidebarView: "explorer",
+  aiPaneOpen: true,
+  bottomPanelOpen: true,
+  bottomPanelTab: "terminal",
+  tabs: [],
+  activeTabPath: null,
+  cursorPos: { line: 1, col: 1 },
+  terminalEntries: [],
+  terminalRunning: false,
+  aiConfig: api.DEFAULT_AI_CONFIG,
+  detectedCliAgents: [],
+  aiMode: "agent",
+  aiMessages: [],
+  aiLoading: false,
+  activeSessionId: null,
+  activeSessionTitle: "Untitled Session",
+  localSessions: [],
+  skills: [],
+  liveChanges: [],
+  followLiveFiles: true,
+  themeId: loadStored("racore_theme", "cursor-dark-modern"),
+  githubRepo: loadStored("racore_github_repo", "loayabdalslam/racore-ide"),
+  permissionPolicy: loadStored("racore_permissions", defaultPolicy),
+  pendingPermission: null,
+  commandPaletteMode: null,
+  inlineEditOpen: false,
+  settingsOpen: false,
+
+  initWorkspace: async () => {
+    applyThemeToDocument(get().themeId);
+    const [cfg, cli, cwd, sessions] = await Promise.all([
+      api.loadAiConfig().catch(() => api.DEFAULT_AI_CONFIG),
+      api.detectCliAgents().catch(() => []),
+      api.getCurrentDir().catch(() => ""),
+      api.scanLocalSessions().catch(() => []),
+    ]);
+    set({ aiConfig: cfg, detectedCliAgents: cli, localSessions: sessions });
+    if (cwd) {
+      await get().openWorkspaceFolder(cwd);
+    }
+  },
+
+  openWorkspaceFolder: async (explicitRoot?: string) => {
+    const root = explicitRoot ?? (await api.pickWorkspaceFolder());
+    if (!root) return;
+    set({ workspaceRoot: root, tabs: [], activeTabPath: null, liveChanges: [] });
+    await Promise.all([get().refreshWorkspace(), get().refreshSkills()]);
+  },
+
+  refreshWorkspace: async () => {
+    const root = get().workspaceRoot;
+    if (!root) return;
+    const [tree, flat, git] = await Promise.all([
+      api.readWorkspaceTree(root, 5).catch(() => []),
+      api.listWorkspaceFiles(root, 500).catch(() => []),
+      api.getGitSummary(root).catch(() => ({
+        isRepo: false,
+        branch: "",
+        changes: [],
+      })),
+    ]);
+    set({ fileTree: tree, flatFiles: flat, gitSummary: git });
+  },
+
+  openFile: async (path: string, name?: string) => {
+    const existing = get().tabs.find((t) => t.path === path);
+    if (existing) {
+      set({ activeTabPath: path });
+      return;
+    }
+    const content = await api.readFileText(path).catch((e) => `// Error: ${e}`);
+    const fileName = name ?? path.split(/[/\\]/).pop() ?? path;
+    const tab: OpenTab = {
+      path,
+      name: fileName,
+      content,
+      savedContent: content,
+      language: api.detectLanguage(fileName),
+      dirty: false,
+    };
+    set((s) => ({
+      tabs: [...s.tabs, tab],
+      activeTabPath: path,
+    }));
+  },
+
+  closeTab: (path: string) => {
+    set((s) => {
+      const idx = s.tabs.findIndex((t) => t.path === path);
+      if (idx === -1) return s;
+      const nextTabs = s.tabs.filter((t) => t.path !== path);
+      let nextActive = s.activeTabPath;
+      if (s.activeTabPath === path) {
+        nextActive = nextTabs[idx]?.path ?? nextTabs[idx - 1]?.path ?? null;
+      }
+      return { tabs: nextTabs, activeTabPath: nextActive };
+    });
+  },
+
+  setActiveTab: (path: string) => set({ activeTabPath: path }),
+
+  updateTabContent: (path: string, content: string) => {
+    set((s) => ({
+      tabs: s.tabs.map((t) =>
+        t.path === path
+          ? { ...t, content, dirty: content !== t.savedContent }
+          : t
+      ),
+    }));
+  },
+
+  saveActiveTab: async () => {
+    const { activeTabPath, tabs } = get();
+    if (!activeTabPath) return;
+    const tab = tabs.find((t) => t.path === activeTabPath);
+    if (!tab) return;
+    await api.writeFileText(tab.path, tab.content);
+    set((s) => ({
+      tabs: s.tabs.map((t) =>
+        t.path === activeTabPath
+          ? { ...t, savedContent: t.content, dirty: false }
+          : t
+      ),
+    }));
+    get().refreshWorkspace();
+  },
+
+  createEntry: async (parentDir: string, name: string, isDir: boolean) => {
+    const sep = parentDir.includes("\\") ? "\\" : "/";
+    const full = `${parentDir}${sep}${name}`;
+    await api.createFileEntry(full, isDir);
+    await get().refreshWorkspace();
+    if (!isDir) {
+      await get().openFile(full, name);
+    }
+  },
+
+  deleteEntry: async (path: string) => {
+    await api.deleteFileEntry(path);
+    get().closeTab(path);
+    await get().refreshWorkspace();
+  },
+
+  setCursorPos: (line: number, col: number) => set({ cursorPos: { line, col } }),
+
+  toggleSidebar: (view?: SidebarView) => {
+    set((s) => {
+      if (view) {
+        if (s.sidebarOpen && s.sidebarView === view) {
+          return { sidebarOpen: false };
+        }
+        return { sidebarOpen: true, sidebarView: view };
+      }
+      return { sidebarOpen: !s.sidebarOpen };
+    });
+  },
+
+  toggleAiPane: () => set((s) => ({ aiPaneOpen: !s.aiPaneOpen })),
+
+  toggleBottomPanel: (tab?: BottomPanelTab) => {
+    set((s) => {
+      if (tab) {
+        if (s.bottomPanelOpen && s.bottomPanelTab === tab) {
+          return { bottomPanelOpen: false };
+        }
+        return { bottomPanelOpen: true, bottomPanelTab: tab };
+      }
+      return { bottomPanelOpen: !s.bottomPanelOpen };
+    });
+  },
+
+  runCommand: async (command: string) => {
+    const cmd = command.trim();
+    if (!cmd) return;
+
+    if (get().permissionPolicy.askBeforeShell) {
+      const allowed = await get().requestPermission(
+        "Run Terminal Command",
+        `Allow executing this command inside your workspace?`,
+        cmd
+      );
+      if (!allowed) return;
+    }
+
+    const cwd = get().workspaceRoot || ".";
+    set({ terminalRunning: true, bottomPanelOpen: true, bottomPanelTab: "terminal" });
+    try {
+      const res = await api.runTerminalCommand(cwd, cmd);
+      set((s) => ({
+        terminalRunning: false,
+        terminalEntries: [
+          ...s.terminalEntries,
+          {
+            id: uid(),
+            command: cmd,
+            stdout: res.stdout,
+            stderr: res.stderr,
+            exitCode: res.exitCode,
+            timestamp: new Date().toLocaleTimeString(),
+          },
+        ],
+      }));
+      get().refreshWorkspace();
+    } catch (e) {
+      set((s) => ({
+        terminalRunning: false,
+        terminalEntries: [
+          ...s.terminalEntries,
+          {
+            id: uid(),
+            command: cmd,
+            stdout: "",
+            stderr: String(e),
+            exitCode: 1,
+            timestamp: new Date().toLocaleTimeString(),
+          },
+        ],
+      }));
+    }
+  },
+
+  clearTerminal: () => set({ terminalEntries: [] }),
+
+  setAiMode: (mode: AiMode) => set({ aiMode: mode }),
+
+  setActiveAiProfile: async (profileId: string) => {
+    const next = { ...get().aiConfig, activeProfileId: profileId };
+    set({ aiConfig: next });
+    await api.saveAiConfig(next);
+  },
+
+  updateAiProfile: async (profile: AiBackendProfile) => {
+    const cur = get().aiConfig;
+    const next: AiConfig = {
+      ...cur,
+      profiles: cur.profiles.map((p) => (p.id === profile.id ? profile : p)),
+    };
+    set({ aiConfig: next });
+    await api.saveAiConfig(next);
+  },
+
+  addAiProfile: async (profile: AiBackendProfile) => {
+    const cur = get().aiConfig;
+    const next: AiConfig = {
+      activeProfileId: profile.id,
+      profiles: [...cur.profiles, profile],
+    };
+    set({ aiConfig: next });
+    await api.saveAiConfig(next);
+  },
+
+  removeAiProfile: async (profileId: string) => {
+    const cur = get().aiConfig;
+    const remaining = cur.profiles.filter((p) => p.id !== profileId);
+    if (remaining.length === 0) return;
+    const next: AiConfig = {
+      activeProfileId:
+        cur.activeProfileId === profileId
+          ? remaining[0].id
+          : cur.activeProfileId,
+      profiles: remaining,
+    };
+    set({ aiConfig: next });
+    await api.saveAiConfig(next);
+  },
+
+  refreshCliAgents: async () => {
+    const cli = await api.detectCliAgents().catch(() => []);
+    set({ detectedCliAgents: cli });
+  },
+
+  sendChatMessage: async (text: string, includeActiveFile: boolean) => {
+    const trimmed = text.trim();
+    if (!trimmed || get().aiLoading) return;
+
+    const { aiConfig, aiMode, aiMessages, tabs, activeTabPath, workspaceRoot } =
+      get();
+    const profile =
+      aiConfig.profiles.find((p) => p.id === aiConfig.activeProfileId) ??
+      aiConfig.profiles[0];
+
+    if (profile.kind === "acp" && get().permissionPolicy.askBeforeAcpSpawn) {
+      const ok = await get().requestPermission(
+        "Spawn ACP Agent Script",
+        `Allow Racore++ to run '${profile.command} ${profile.args.join(" ")}' with access to this workspace?`,
+        `${profile.command} ${profile.args.join(" ")}`
+      );
+      if (!ok) return;
+    }
+
+    const userMsg: ChatMessage = {
+      id: uid(),
+      role: "user",
+      content: trimmed,
+      mode: aiMode,
+      createdAt: new Date().toLocaleTimeString(),
+    };
+
+    const nextTitle =
+      aiMessages.length === 0
+        ? trimmed.slice(0, 48)
+        : get().activeSessionTitle;
+
+    set({
+      aiMessages: [...aiMessages, userMsg],
+      aiLoading: true,
+      activeSessionTitle: nextTitle,
+    });
+
+    const activeTab = tabs.find((t) => t.path === activeTabPath);
+    let contextBlock = "";
+    if (includeActiveFile && activeTab) {
+      contextBlock = `\n\nActive file (${activeTab.name}):\n\`\`\`${activeTab.language}\n${activeTab.content.slice(0, 12000)}\n\`\`\``;
+    }
+
+    const modeHint =
+      aiMode === "agent"
+        ? "You are an autonomous coding agent inside Racore++, a Cursor-like IDE. Provide concise, complete, ready-to-apply code blocks."
+        : aiMode === "plan"
+          ? "You are a software architect. Produce a clear, concise step-by-step implementation plan."
+          : "You are a senior coding assistant answering questions concisely with accurate code snippets.";
+
+    const payloadMessages = [...aiMessages, userMsg].map((m, idx, arr) => ({
+      role: m.role,
+      content:
+        idx === arr.length - 1 ? `${m.content}${contextBlock}` : m.content,
+    }));
+
+    try {
+      const reply = await api.sendAiPrompt({
+        profile,
+        systemPrompt: modeHint,
+        messages: payloadMessages,
+        cwd: workspaceRoot || ".",
+      });
+      set((s) => ({
+        aiLoading: false,
+        aiMessages: [
+          ...s.aiMessages,
+          {
+            id: uid(),
+            role: "assistant",
+            content: reply,
+            backendLabel: `${profile.name} (${profile.kind.toUpperCase()})`,
+            mode: aiMode,
+            createdAt: new Date().toLocaleTimeString(),
+          },
+        ],
+      }));
+      // Auto-save edited/continued session to Racore++ sessions
+      await get().saveCurrentSession(nextTitle);
+    } catch (err) {
+      set((s) => ({
+        aiLoading: false,
+        aiMessages: [
+          ...s.aiMessages,
+          {
+            id: uid(),
+            role: "assistant",
+            content: String(err),
+            backendLabel: profile.name,
+            mode: aiMode,
+            createdAt: new Date().toLocaleTimeString(),
+            isError: true,
+          },
+        ],
+      }));
+    }
+  },
+
+  updateChatMessageContent: (id: string, content: string) => {
+    set((s) => ({
+      aiMessages: s.aiMessages.map((m) =>
+        m.id === id ? { ...m, content } : m
+      ),
+    }));
+  },
+
+  clearChat: () =>
+    set({
+      aiMessages: [],
+      activeSessionId: null,
+      activeSessionTitle: "Untitled Session",
+    }),
+
+  applyCodeToActiveTab: (code: string) => {
+    const { activeTabPath } = get();
+    if (!activeTabPath) return;
+    get().updateTabContent(activeTabPath, code);
+  },
+
+  scanSessions: async () => {
+    const list = await api.scanLocalSessions().catch(() => []);
+    set({ localSessions: list });
+  },
+
+  openImportedSession: async (path: string) => {
+    try {
+      const loaded = await api.loadLocalSession(path);
+      const msgs: ChatMessage[] = loaded.messages.map((m) => ({
+        id: uid(),
+        role: m.role === "assistant" ? "assistant" : "user",
+        content: m.content,
+        backendLabel: `Imported · ${loaded.agent.toUpperCase()}`,
+        createdAt: "imported",
+      }));
+      set({
+        aiMessages: msgs,
+        activeSessionId: loaded.agent === "racore" ? loaded.id : null,
+        activeSessionTitle: loaded.title,
+        aiPaneOpen: true,
+      });
+    } catch (e) {
+      console.error("Failed to open session:", e);
+    }
+  },
+
+  saveCurrentSession: async (title?: string) => {
+    const msgs = get().aiMessages;
+    if (msgs.length === 0) return;
+    const saved = await api
+      .saveRacoreSession({
+        id: get().activeSessionId ?? undefined,
+        title: title ?? get().activeSessionTitle,
+        messages: msgs.map((m) => ({ role: m.role, content: m.content })),
+      })
+      .catch(() => null);
+    if (saved) {
+      set({ activeSessionId: saved.id, activeSessionTitle: saved.title });
+      get().scanSessions();
+    }
+  },
+
+  deleteSession: async (path: string) => {
+    await api.deleteRacoreSession(path);
+    await get().scanSessions();
+  },
+
+  refreshSkills: async () => {
+    const root = get().workspaceRoot;
+    const list = await api.listAvailableSkills(root || ".").catch(() => []);
+    set({ skills: list });
+  },
+
+  installSkill: async (skill: SkillItem) => {
+    const root = get().workspaceRoot;
+    if (!root) return;
+    if (get().permissionPolicy.askBeforeSkillInstall) {
+      const ok = await get().requestPermission(
+        "Install Skill to Project",
+        `Copy '${skill.name}' into .agents/skills inside ${root}?`
+      );
+      if (!ok) return;
+    }
+    await api.installSkillToProject(skill.path, root);
+    await Promise.all([get().refreshSkills(), get().refreshWorkspace()]);
+  },
+
+  setFollowLiveFiles: (follow: boolean) => set({ followLiveFiles: follow }),
+
+  handleLiveChanges: async (changes: LiveFileChange[]) => {
+    if (changes.length === 0) return;
+    set((s) => ({
+      liveChanges: [...changes, ...s.liveChanges].slice(0, 30),
+    }));
+    await get().refreshWorkspace();
+
+    const { tabs, followLiveFiles, openFile } = get();
+    // Auto-reload clean open buffers if modified on disk
+    for (const ch of changes) {
+      const openTab = tabs.find((t) => t.path === ch.path);
+      if (openTab && !openTab.dirty) {
+        const fresh = await api.readFileText(ch.path).catch(() => null);
+        if (fresh !== null && fresh !== openTab.content) {
+          set((s) => ({
+            tabs: s.tabs.map((t) =>
+              t.path === ch.path
+                ? { ...t, content: fresh, savedContent: fresh, dirty: false }
+                : t
+            ),
+          }));
+        }
+      }
+    }
+
+    // If follow mode is enabled, jump straight to the latest file being written
+    if (followLiveFiles && changes[0]) {
+      const latest = changes[0];
+      await openFile(latest.path);
+    }
+  },
+
+  setTheme: (themeId: string) => {
+    applyThemeToDocument(themeId);
+    localStorage.setItem("racore_theme", JSON.stringify(themeId));
+    set({ themeId });
+  },
+
+  setGithubRepo: (repo: string) => {
+    localStorage.setItem("racore_github_repo", JSON.stringify(repo));
+    set({ githubRepo: repo });
+  },
+
+  updatePermissionPolicy: (patch: Partial<PermissionPolicy>) => {
+    const next = { ...get().permissionPolicy, ...patch };
+    localStorage.setItem("racore_permissions", JSON.stringify(next));
+    set({ permissionPolicy: next });
+  },
+
+  requestPermission: (title: string, description: string, command?: string) => {
+    const { workspaceRoot, permissionPolicy } = get();
+    if (
+      workspaceRoot &&
+      permissionPolicy.trustedWorkspaces.includes(workspaceRoot)
+    ) {
+      return Promise.resolve(true);
+    }
+    return new Promise<boolean>((resolve) => {
+      set({
+        pendingPermission: {
+          id: uid(),
+          title,
+          description,
+          command,
+          resolve: (allowed, remember) => {
+            if (allowed && remember && workspaceRoot) {
+              const cur = get().permissionPolicy;
+              get().updatePermissionPolicy({
+                trustedWorkspaces: Array.from(
+                  new Set([...cur.trustedWorkspaces, workspaceRoot])
+                ),
+              });
+            }
+            set({ pendingPermission: null });
+            resolve(allowed);
+          },
+        },
+      });
+    });
+  },
+
+  answerPermission: (allowed: boolean, rememberWorkspace: boolean) => {
+    const req = get().pendingPermission;
+    if (req) req.resolve(allowed, rememberWorkspace);
+  },
+
+  setCommandPaletteMode: (mode) => set({ commandPaletteMode: mode }),
+  setInlineEditOpen: (open) => set({ inlineEditOpen: open }),
+  setSettingsOpen: (open) => set({ settingsOpen: open }),
+}));

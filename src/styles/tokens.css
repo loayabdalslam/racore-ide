@@ -1,0 +1,70 @@
+/* Cursor Dark Modern — exact surface hierarchy, hairline borders, and typography tokens */
+:root {
+  /* Core Surfaces */
+  --bg-workbench: #141414;
+  --bg-titlebar: #141414;
+  --bg-activitybar: #141414;
+  --bg-sidebar: #141414;
+  --bg-editor: #181818;
+  --bg-editor-group: #181818;
+  --bg-panel: #141414;
+  --bg-ai-pane: #141414;
+  --bg-statusbar: #141414;
+
+  /* Elevated Surfaces */
+  --bg-elevated: #1c1c1c;
+  --bg-input: #1c1c1c;
+  --bg-hover: rgba(255, 255, 255, 0.055);
+  --bg-active: rgba(255, 255, 255, 0.09);
+  --bg-selection: rgba(79, 156, 249, 0.18);
+  --bg-tab-inactive: #141414;
+  --bg-tab-active: #181818;
+  --bg-card: #1b1b1b;
+  --bg-card-user: #222222;
+  --bg-chip: #232323;
+  --bg-modal: #191919;
+
+  /* Hairline Borders */
+  --border-subtle: #232323;
+  --border-default: #2a2a2a;
+  --border-strong: #3a3a3a;
+  --border-focus: #4f9cf9;
+
+  /* Typography */
+  --text-primary: #e6e6e6;
+  --text-secondary: #a1a1a1;
+  --text-muted: #6e6e6e;
+  --text-inverse: #111111;
+
+  /* Accents & Semantics */
+  --accent-blue: #4f9cf9;
+  --accent-blue-hover: #60a5fa;
+  --accent-blue-soft: rgba(79, 156, 249, 0.14);
+  --accent-green: #4ec9b0;
+  --accent-green-soft: rgba(78, 201, 176, 0.14);
+  --accent-yellow: #dcdcaa;
+  --accent-orange: #ce9178;
+  --accent-red: #f14c4c;
+  --accent-purple: #c586c0;
+
+  /* Fonts */
+  --font-sans: "Inter", "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: "JetBrains Mono", "Cascadia Code", "Fira Code", Consolas, monospace;
+
+  /* Layout Metrics */
+  --titlebar-height: 36px;
+  --activitybar-width: 44px;
+  --statusbar-height: 22px;
+  --tabbar-height: 35px;
+
+  /* Radii */
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --radius-pill: 999px;
+
+  /* Shadows */
+  --shadow-modal: 0 24px 64px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.06);
+  --shadow-popover: 0 12px 32px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.06);
+}

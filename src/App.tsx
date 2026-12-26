@@ -1,0 +1,131 @@
+import { useEffect, useRef } from "react";
+import { TitleBar } from "./components/TitleBar";
+import { ActivityBar } from "./components/ActivityBar";
+import { Sidebar } from "./components/Sidebar";
+import { EditorArea } from "./components/EditorArea";
+import { BottomPanel } from "./components/BottomPanel";
+import { AiPane } from "./components/AiPane";
+import { StatusBar } from "./components/StatusBar";
+import { CommandPalette } from "./components/CommandPalette";
+import { InlineEditModal } from "./components/InlineEditModal";
+import { SettingsModal } from "./components/SettingsModal";
+import { PermissionModal } from "./components/PermissionModal";
+import { pollWorkspaceChanges } from "./lib/tauri";
+import { useIdeStore } from "./store/useIdeStore";
+
+export default function App() {
+  const {
+    workspaceRoot,
+    sidebarOpen,
+    bottomPanelOpen,
+    aiPaneOpen,
+    initWorkspace,
+    toggleSidebar,
+    toggleAiPane,
+    toggleBottomPanel,
+    saveActiveTab,
+    setCommandPaletteMode,
+    setInlineEditOpen,
+    setSettingsOpen,
+    handleLiveChanges,
+  } = useIdeStore();
+
+  const snapshotRef = useRef<Record<string, number>>({});
+
+  useEffect(() => {
+    initWorkspace();
+  }, [initWorkspace]);
+
+  // Real-time workspace file watcher polling
+  useEffect(() => {
+    if (!workspaceRoot) return;
+    snapshotRef.current = {};
+    const timer = setInterval(async () => {
+      try {
+        const [nextSnap, changes] = await pollWorkspaceChanges(
+          workspaceRoot,
+          snapshotRef.current
+        );
+        snapshotRef.current = nextSnap;
+        if (changes.length > 0) {
+          await handleLiveChanges(changes);
+        }
+      } catch {
+        // ignore transient errors
+      }
+    }, 1800);
+    return () => clearInterval(timer);
+  }, [workspaceRoot, handleLiveChanges]);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const mod = e.ctrlKey || e.metaKey;
+      if (!mod) return;
+
+      const key = e.key.toLowerCase();
+      if (key === "p" && e.shiftKey) {
+        e.preventDefault();
+        setCommandPaletteMode("commands");
+      } else if (key === "p") {
+        e.preventDefault();
+        setCommandPaletteMode("files");
+      } else if (key === "s") {
+        e.preventDefault();
+        saveActiveTab();
+      } else if (key === "b") {
+        e.preventDefault();
+        toggleSidebar();
+      } else if (key === "l") {
+        e.preventDefault();
+        toggleAiPane();
+      } else if (key === "k") {
+        e.preventDefault();
+        setInlineEditOpen(true);
+      } else if (key === "`") {
+        e.preventDefault();
+        toggleBottomPanel("terminal");
+      } else if (key === ",") {
+        e.preventDefault();
+        setSettingsOpen(true);
+      } else if (key === "f" && e.shiftKey) {
+        e.preventDefault();
+        toggleSidebar("search");
+      } else if (key === "e" && e.shiftKey) {
+        e.preventDefault();
+        toggleSidebar("explorer");
+      }
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [
+    saveActiveTab,
+    setCommandPaletteMode,
+    setInlineEditOpen,
+    setSettingsOpen,
+    toggleAiPane,
+    toggleBottomPanel,
+    toggleSidebar,
+  ]);
+
+  return (
+    <div className="ide-shell">
+      <TitleBar />
+      <main className="ide-main">
+        <ActivityBar />
+        {sidebarOpen && <Sidebar />}
+        <div className="center-column">
+          <EditorArea />
+          {bottomPanelOpen && <BottomPanel />}
+        </div>
+        {aiPaneOpen && <AiPane />}
+      </main>
+      <StatusBar />
+
+      <CommandPalette />
+      <InlineEditModal />
+      <SettingsModal />
+      <PermissionModal />
+    </div>
+  );
+}

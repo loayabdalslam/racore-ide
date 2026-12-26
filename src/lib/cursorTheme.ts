@@ -1,0 +1,57 @@
+import type * as Monaco from "monaco-editor";
+
+export const CURSOR_DARK_THEME_NAME = "cursor-dark-modern";
+
+export function defineCursorDarkTheme(monaco: typeof Monaco) {
+  monaco.editor.defineTheme(CURSOR_DARK_THEME_NAME, {
+    base: "vs-dark",
+    inherit: true,
+    rules: [
+      { token: "comment", foreground: "6A737D", fontStyle: "italic" },
+      { token: "keyword", foreground: "C586C0" },
+      { token: "keyword.control", foreground: "C586C0" },
+      { token: "storage", foreground: "569CD6" },
+      { token: "type", foreground: "4EC9B0" },
+      { token: "type.identifier", foreground: "4EC9B0" },
+      { token: "string", foreground: "CE9178" },
+      { token: "string.escape", foreground: "D7BA7D" },
+      { token: "number", foreground: "B5CEA8" },
+      { token: "regexp", foreground: "D16969" },
+      { token: "function", foreground: "DCDCAA" },
+      { token: "variable", foreground: "9CDCFE" },
+      { token: "variable.predefined", foreground: "4FC1FF" },
+      { token: "constant", foreground: "4FC1FF" },
+      { token: "delimiter", foreground: "D4D4D4" },
+      { token: "operator", foreground: "D4D4D4" },
+      { token: "tag", foreground: "569CD6" },
+      { token: "attribute.name", foreground: "9CDCFE" },
+      { token: "attribute.value", foreground: "CE9178" },
+    ],
+    colors: {
+      "editor.background": "#181818",
+      "editor.foreground": "#E6E6E6",
+      "editor.lineHighlightBackground": "#1F1F1F",
+      "editor.lineHighlightBorder": "#00000000",
+      "editor.selectionBackground": "#264F7888",
+      "editor.inactiveSelectionBackground": "#264F7844",
+      "editorCursor.foreground": "#AEAFAD",
+      "editorLineNumber.foreground": "#525252",
+      "editorLineNumber.activeForeground": "#A1A1A1",
+      "editorGutter.background": "#181818",
+      "editorIndentGuide.background": "#262626",
+      "editorIndentGuide.activeBackground": "#404040",
+      "editorWhitespace.foreground": "#2A2A2A",
+      "editorBracketMatch.background": "#4F9CF922",
+      "editorBracketMatch.border": "#4F9CF966",
+      "editorSuggestWidget.background": "#1C1C1C",
+      "editorSuggestWidget.border": "#2A2A2A",
+      "editorSuggestWidget.selectedBackground": "#264F7866",
+      "editorHoverWidget.background": "#1C1C1C",
+      "editorHoverWidget.border": "#2A2A2A",
+      "scrollbarSlider.background": "#FFFFFF14",
+      "scrollbarSlider.hoverBackground": "#FFFFFF24",
+      "scrollbarSlider.activeBackground": "#FFFFFF34",
+      "minimap.background": "#181818",
+    },
+  });
+}
