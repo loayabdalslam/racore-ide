@@ -336,7 +336,10 @@ export function Sidebar() {
                   style={{ display: "flex", gap: 8, alignItems: "flex-start" }}
                   onClick={() => openImportedSession(sess.path)}
                 >
-                  <AgentBadgeIcon agent={sess.agent} />
+                  <div style={{ display: "inline-flex", alignItems: "center", gap: 4, flexShrink: 0 }}>
+                    <AgentBadgeIcon agent="racore" />
+                    <ProviderIcon name={sess.agent} size={13} />
+                  </div>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div className="search-result-file">
                       <span
