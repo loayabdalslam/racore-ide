@@ -46,13 +46,21 @@ export default function App() {
   // Listen to unified real-time AI streaming events (API / Local / CLI / ACP)
   useEffect(() => {
     if (!isTauri()) return;
+    let cancelled = false;
     let unlisten: (() => void) | undefined;
     listen<AiStreamEvent>("ai-stream-event", (event) => {
-      applyStreamEvent(event.payload);
+      if (!cancelled) {
+        applyStreamEvent(event.payload);
+      }
     }).then((fn) => {
-      unlisten = fn;
+      if (cancelled) {
+        fn();
+      } else {
+        unlisten = fn;
+      }
     });
     return () => {
+      cancelled = true;
       if (unlisten) unlisten();
     };
   }, [applyStreamEvent]);
