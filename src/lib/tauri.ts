@@ -48,6 +48,16 @@ export async function readFileText(path: string): Promise<string> {
   return invoke<string>("read_file_text", { path });
 }
 
+export async function readFileBase64(path: string): Promise<string> {
+  if (!isTauri()) return "";
+  return invoke<string>("read_file_base64", { path });
+}
+
+export async function getFileSize(path: string): Promise<number> {
+  if (!isTauri()) return 0;
+  return invoke<number>("get_file_size", { path });
+}
+
 export async function writeFileText(
   path: string,
   content: string

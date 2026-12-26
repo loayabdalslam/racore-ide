@@ -262,3 +262,35 @@ pub fn get_current_dir() -> Result<String, String> {
         .map(|p| p.to_string_lossy().to_string())
         .map_err(|e| e.to_string())
 }
+
+fn encode_base64(input: &[u8]) -> String {
+    const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity((input.len() + 2) / 3 * 4);
+    for chunk in input.chunks(3) {
+        let b0 = chunk[0] as usize;
+        let b1 = if chunk.len() > 1 { chunk[1] as usize } else { 0 };
+        let b2 = if chunk.len() > 2 { chunk[2] as usize } else { 0 };
+        out.push(TABLE[b0 >> 2] as char);
+        out.push(TABLE[((b0 & 3) << 4) | (b1 >> 4)] as char);
+        out.push(if chunk.len() > 1 { TABLE[((b1 & 15) << 2) | (b2 >> 6)] as char } else { '=' });
+        out.push(if chunk.len() > 2 { TABLE[b2 & 63] as char } else { '=' });
+    }
+    out
+}
+
+#[tauri::command]
+pub fn read_file_base64(path: String) -> Result<String, String> {
+    let meta = fs::metadata(&path).map_err(|e| format!("Failed to stat {}: {}", path, e))?;
+    if meta.len() > 50 * 1024 * 1024 {
+        return Err("File is larger than 50 MB preview limit.".to_string());
+    }
+    let bytes = fs::read(&path).map_err(|e| format!("Failed to read {}: {}", path, e))?;
+    Ok(encode_base64(&bytes))
+}
+
+#[tauri::command]
+pub fn get_file_size(path: String) -> Result<u64, String> {
+    fs::metadata(&path)
+        .map(|m| m.len())
+        .map_err(|e| format!("Failed to stat {}: {}", path, e))
+}

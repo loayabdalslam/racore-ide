@@ -22,6 +22,8 @@ pub fn run() {
             fs_ops::list_workspace_files,
             fs_ops::search_in_workspace,
             fs_ops::get_current_dir,
+            fs_ops::read_file_base64,
+            fs_ops::get_file_size,
             git_ops::get_git_summary,
             git_ops::get_git_diff,
             terminal::run_terminal_command,

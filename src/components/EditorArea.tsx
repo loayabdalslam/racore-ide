@@ -1,3 +1,4 @@
+import { useState } from "react";
 import Editor, { type OnMount } from "@monaco-editor/react";
 import {
   X,
@@ -7,6 +8,8 @@ import {
   Terminal,
   ChevronRight,
   Save,
+  Eye,
+  Code2,
 } from "lucide-react";
 import {
   CURSOR_DARK_THEME_NAME,
@@ -14,8 +17,10 @@ import {
 } from "../lib/cursorTheme";
 import { FileIcon, RacoreLogo } from "../lib/icons";
 import { useIdeStore } from "../store/useIdeStore";
+import { detectPreviewKind, FilePreviewer } from "./FilePreviewer";
 
 export function EditorArea() {
+  const [previewToggle, setPreviewToggle] = useState<Record<string, boolean>>({});
   const {
     tabs,
     activeTabPath,
@@ -33,6 +38,18 @@ export function EditorArea() {
   } = useIdeStore();
 
   const activeTab = tabs.find((t) => t.path === activeTabPath);
+  const previewKind = activeTab ? detectPreviewKind(activeTab.name) : "text";
+  const isAlwaysPreview =
+    previewKind === "image" ||
+    previewKind === "video" ||
+    previewKind === "audio" ||
+    previewKind === "pdf" ||
+    previewKind === "binary";
+  const isToggleablePreview =
+    previewKind === "markdown" || previewKind === "html" || previewKind === "svg";
+  const showPreview =
+    activeTab &&
+    (isAlwaysPreview || (isToggleablePreview && Boolean(previewToggle[activeTab.path])));
 
   const handleMount: OnMount = (editor, monaco) => {
     defineCursorDarkTheme(monaco);
@@ -116,13 +133,30 @@ export function EditorArea() {
             ))}
           </div>
           <div className="breadcrumb-actions">
-            <button
-              className="inline-edit-chip"
-              onClick={() => setInlineEditOpen(true)}
-              title="Inline AI Edit (Ctrl+K)"
-            >
-              <Sparkles size={11} /> Edit <span className="kbd">Ctrl+K</span>
-            </button>
+            {isToggleablePreview && (
+              <button
+                className="inline-edit-chip"
+                onClick={() =>
+                  setPreviewToggle((m) => ({
+                    ...m,
+                    [activeTab.path]: !m[activeTab.path],
+                  }))
+                }
+                title="Toggle Live Preview / Code"
+              >
+                {showPreview ? <Code2 size={11} /> : <Eye size={11} />}
+                {showPreview ? "Code" : "Preview"}
+              </button>
+            )}
+            {!isAlwaysPreview && (
+              <button
+                className="inline-edit-chip"
+                onClick={() => setInlineEditOpen(true)}
+                title="Inline AI Edit (Ctrl+K)"
+              >
+                <Sparkles size={11} /> Edit <span className="kbd">Ctrl+K</span>
+              </button>
+            )}
             {activeTab.dirty && (
               <button
                 className="inline-edit-chip"
@@ -138,7 +172,15 @@ export function EditorArea() {
 
       <div className="editor-body">
         {activeTab ? (
-          <Editor
+          showPreview ? (
+            <FilePreviewer
+              path={activeTab.path}
+              name={activeTab.name}
+              textContent={activeTab.content}
+              kind={previewKind}
+            />
+          ) : (
+            <Editor
             height="100%"
             path={activeTab.path}
             language={activeTab.language}
@@ -165,6 +207,7 @@ export function EditorArea() {
               tabSize: 2,
             }}
           />
+          )
         ) : (
           <div className="welcome-screen">
             <div className="welcome-logo">

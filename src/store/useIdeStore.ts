@@ -197,8 +197,13 @@ export const useIdeStore = create<IdeState>((set, get) => ({
       set({ activeTabPath: path });
       return;
     }
-    const content = await api.readFileText(path).catch((e) => `// Error: ${e}`);
     const fileName = name ?? path.split(/[/\\]/).pop() ?? path;
+    const isBinaryLike = /\.(png|jpe?g|gif|webp|bmp|ico|avif|mp4|webm|mov|m4v|ogv|mp3|wav|ogg|m4a|flac|aac|pdf|zip|tar|gz|7z|rar|exe|dll|so|dylib|wasm|bin|sqlite|db|ttf|otf|woff2?)$/i.test(
+      fileName
+    );
+    const content = isBinaryLike
+      ? ""
+      : await api.readFileText(path).catch((e) => `// Error: ${e}`);
     const tab: OpenTab = {
       path,
       name: fileName,
