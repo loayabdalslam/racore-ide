@@ -242,13 +242,13 @@ export function CodexMode() {
                     </div>
                   )}
                   {msg.role === "user" ? (
-                    <div style={{ whiteSpace: "pre-wrap" }}>{msg.content}</div>
+                    <div dir="auto" style={{ whiteSpace: "pre-wrap", textAlign: "start" }}>{msg.content}</div>
                   ) : (
                     parseContent(msg.content).map((seg, i) =>
                       seg.type === "code" ? (
                         <CodexCodeBlock key={i} lang={seg.lang || "text"} content={seg.content} />
                       ) : (
-                        <div key={i} style={{ whiteSpace: "pre-wrap", lineHeight: 1.65 }}>
+                        <div key={i} dir="auto" style={{ whiteSpace: "pre-wrap", lineHeight: 1.65, textAlign: "start" }}>
                           {seg.content}
                         </div>
                       )

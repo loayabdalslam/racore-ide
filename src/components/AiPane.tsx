@@ -170,7 +170,7 @@ export function AiPane() {
           aiMessages.map((msg) => (
             <div key={msg.id} className="ai-msg">
               {msg.role === "user" ? (
-                <div className="ai-msg-user">{msg.content}</div>
+                <div className="ai-msg-user" dir="auto" style={{ textAlign: "start" }}>{msg.content}</div>
               ) : (
                 <div
                   className="ai-msg-assistant"
@@ -195,7 +195,8 @@ export function AiPane() {
                     ) : (
                       <div
                         key={idx}
-                        style={{ whiteSpace: "pre-wrap", wordBreak: "break-word" }}
+                        dir="auto"
+                        style={{ whiteSpace: "pre-wrap", wordBreak: "break-word", textAlign: "start" }}
                       >
                         {seg.content}
                       </div>
