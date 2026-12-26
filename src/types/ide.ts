@@ -53,6 +53,7 @@ export interface ConceptNode {
   id: string;
   label: string;
   category: string;
+  summary: string;
   path: string;
   fileCount: number;
   lineCount: number;

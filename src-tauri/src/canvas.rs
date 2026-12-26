@@ -20,6 +20,7 @@ pub struct ConceptNode {
     pub id: String,
     pub label: String,
     pub category: String, // "ui" | "core" | "backend" | "ai" | "config" | "test" | "other"
+    pub summary: String,
     pub path: String,
     pub file_count: usize,
     pub line_count: usize,
@@ -163,6 +164,60 @@ fn get_path_git_history(root: &str, rel_path: &str) -> (usize, Vec<ConceptCommit
     (count, history)
 }
 
+fn describe_concept(group: &str, category: &str, file_count: usize, symbols: &[String]) -> String {
+    let g = group.to_lowercase();
+    if g.contains("components") {
+        return "واجهة المستخدم التفاعلية (React Components): مسؤولة عن عرض الشاشات، التابات، الـ Git، الـ Canvas، والـ Modals، وتستقبل حالتها من الـ Store.".to_string();
+    }
+    if g.contains("store") {
+        return "إدارة الحالة المركزية (Zustand Store): المنسّق الرئيسي اللي بيربط الواجهة بـ Tauri Backend، ويحفظ حالة التابات، الجلسات، الثيمات، والأذونات.".to_string();
+    }
+    if g.contains("lib") {
+        return "طبقة الأدوات والـ IPC Bridge: تحتوي على wrappers للتواصل مع Rust/Tauri، محرك الـ Themes، الأيقونات، وMonaco theme.".to_string();
+    }
+    if g.contains("styles") {
+        return "نظام التصميم والـ Design Tokens: يعرّف الألوان، الخطوط، المسافات، والـ CSS لكل أوضاع التطبيق (IDE / ROLX / Canvas).".to_string();
+    }
+    if g.contains("types") {
+        return "عقود البيانات المشتركة (TypeScript Interfaces): تضمن توافق شكل البيانات بين الـ Frontend والـ Rust Backend.".to_string();
+    }
+    if g.contains("src-tauri/src") {
+        return "الـ Native Backend (Rust + Tauri v2): ينفّذ عمليات الملفات، Git، Terminal، الـ AI/ACP، مراقبة التغييرات، والـ Updater بأداء عالي.".to_string();
+    }
+    if g == "root" {
+        return "إعدادات المشروع الأساسية (Config / Build / README): تربط بين Vite وTypeScript وGit وتوثّق تشغيل المشروع.".to_string();
+    }
+    let sym_hint = if !symbols.is_empty() {
+        format!(" أبرز العناصر: {}.", symbols.iter().take(3).cloned().collect::<Vec<_>>().join(", "))
+    } else {
+        String::new()
+    };
+    format!(
+        "وحدة {} ({}) تحتوي على {} ملف/ملفات.{}",
+        group, category, file_count, sym_hint
+    )
+}
+
+fn describe_edge(from: &str, to: &str) -> String {
+    let f = from.to_lowercase();
+    let t = to.to_lowercase();
+    if f.contains("component") && t.contains("store") {
+        "reads/updates state".to_string()
+    } else if f.contains("component") && t.contains("lib") {
+        "calls helpers & IPC".to_string()
+    } else if f.contains("store") && t.contains("lib") {
+        "invokes Tauri backend".to_string()
+    } else if t.contains("type") {
+        "imports types".to_string()
+    } else if t.contains("style") {
+        "applies theme".to_string()
+    } else if f.contains("lib") && t.contains("src-tauri") {
+        "IPC commands".to_string()
+    } else {
+        "uses / imports".to_string()
+    }
+}
+
 #[tauri::command]
 pub fn analyze_repo_canvas(root: String) -> Result<RepoCanvasData, String> {
     let root_path = Path::new(&root);
@@ -263,10 +318,14 @@ pub fn analyze_repo_canvas(root: String) -> Result<RepoCanvasData, String> {
         let col = idx % cols;
         let row = idx / cols;
 
+        let cat = categorize(key).to_string();
+        let summary = describe_concept(key, &cat, b.files.len(), &b.symbols);
+
         nodes.push(ConceptNode {
             id: key.clone(),
             label: key.clone(),
-            category: categorize(key).to_string(),
+            category: cat,
+            summary,
             path: key.clone(),
             file_count: b.files.len(),
             line_count: b.lines,
@@ -296,12 +355,12 @@ pub fn analyze_repo_canvas(root: String) -> Result<RepoCanvasData, String> {
                 edges.push(ConceptEdge {
                     from: key.clone(),
                     to: other.clone(),
-                    label: "uses".to_string(),
+                    label: describe_edge(key, other),
                 });
             }
         }
     }
-    edges.truncate(30);
+    edges.truncate(35);
 
     Ok(RepoCanvasData {
         root,
