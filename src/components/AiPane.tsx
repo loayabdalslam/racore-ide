@@ -11,6 +11,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { useIdeStore } from "../store/useIdeStore";
+import { ProviderIcon } from "../lib/icons";
 import type { AiMode } from "../types/ide";
 import { StreamDetails } from "./StreamDetails";
 import { MarkdownRenderer } from "./MarkdownRenderer";
@@ -180,7 +181,7 @@ export function AiPane() {
                 >
                   {msg.backendLabel && (
                     <div className="ai-msg-meta" style={{ marginBottom: 4 }}>
-                      <Sparkles size={10} />
+                      <ProviderIcon name={msg.backendLabel} size={13} />
                       <span>{msg.backendLabel}</span>
                       <span>· {msg.createdAt}</span>
                     </div>

@@ -13,7 +13,7 @@ import {
   Download,
   Check,
 } from "lucide-react";
-import { AgentBadgeIcon, FileIcon } from "../lib/icons";
+import { AgentBadgeIcon, FileIcon, ProviderIcon } from "../lib/icons";
 import { searchInWorkspace } from "../lib/tauri";
 import { useIdeStore } from "../store/useIdeStore";
 import type { FileNode, SearchMatch } from "../types/ide";
@@ -468,7 +468,10 @@ export function Sidebar() {
                     }}
                     onClick={() => setActiveAiProfile(p.id)}
                   >
-                    <span className="tree-row-name">{p.name}</span>
+                    <span style={{ display: "inline-flex", alignItems: "center", gap: 7, minWidth: 0, flex: 1 }}>
+                      <ProviderIcon name={`${p.name} ${p.model} ${p.command}`} size={14} />
+                      <span className="tree-row-name">{p.name}</span>
+                    </span>
                     <span className={`badge badge-${p.kind}`}>{p.kind}</span>
                   </div>
                 );
@@ -499,6 +502,7 @@ export function Sidebar() {
                   ) : (
                     <Circle size={12} color="#555" />
                   )}
+                  <ProviderIcon name={c.command} size={13} />
                   <span className="tree-row-name">{c.label}</span>
                 </div>
               ))}

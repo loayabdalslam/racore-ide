@@ -1,4 +1,5 @@
-import { GitBranch, Sparkles, Radio } from "lucide-react";
+import { GitBranch, Radio } from "lucide-react";
+import { ProviderIcon } from "../lib/icons";
 import { useIdeStore } from "../store/useIdeStore";
 
 export function StatusBar() {
@@ -63,7 +64,7 @@ export function StatusBar() {
           title="Configure AI Backend"
         >
           <span className="status-dot" />
-          <Sparkles size={11} />
+          <ProviderIcon name={`${activeProfile?.name ?? ""} ${activeProfile?.model ?? ""} ${activeProfile?.command ?? ""}`} size={12} />
           <span>
             {activeProfile?.name} ({activeProfile?.kind.toUpperCase()})
           </span>

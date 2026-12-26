@@ -2,6 +2,7 @@ import { useState } from "react";
 import { X, Plus, Trash2, RefreshCw, Activity, CheckCircle2, AlertCircle, ExternalLink } from "lucide-react";
 import { checkGithubUpdate, fetchLocalModels, testAcpConnection } from "../lib/tauri";
 import { IDE_THEMES } from "../lib/themes";
+import { ProviderIcon } from "../lib/icons";
 import { useIdeStore } from "../store/useIdeStore";
 import type { AcpTestResult, AiBackendKind, AiBackendProfile, UpdateCheckResult } from "../types/ide";
 
@@ -180,8 +181,9 @@ export function SettingsModal() {
                     setAcpResult(null);
                   }}
                 >
-                  <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                    {p.name}
+                  <span style={{ display: "inline-flex", alignItems: "center", gap: 7, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                    <ProviderIcon name={`${p.name} ${p.model} ${p.command}`} size={14} />
+                    <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{p.name}</span>
                   </span>
                   <span className={`badge badge-${p.kind}`}>{p.kind}</span>
                 </button>
@@ -216,6 +218,7 @@ export function SettingsModal() {
               <div className="settings-content">
                 <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
                   <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                    <ProviderIcon name={`${selected.name} ${selected.model} ${selected.command}`} size={18} />
                     <span className={`badge badge-${selected.kind}`}>{selected.kind}</span>
                     <strong>{selected.name}</strong>
                   </div>
@@ -308,16 +311,16 @@ export function SettingsModal() {
                       <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                         <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
                           <button className="secondary-btn" style={{ fontSize: 11 }} onClick={() => handlePresetAcp("Claude Code ACP", "npx", ["-y", "@zed-industries/claude-code-acp"])}>
-                            + Claude ACP
+                            <ProviderIcon name="claude" size={13} /> Claude ACP
                           </button>
                           <button className="secondary-btn" style={{ fontSize: 11 }} onClick={() => handlePresetAcp("Codex ACP", "npx", ["-y", "@zed-industries/codex-acp"])}>
-                            + Codex ACP
+                            <ProviderIcon name="codex" size={13} /> Codex ACP
                           </button>
                           <button className="secondary-btn" style={{ fontSize: 11 }} onClick={() => handlePresetAcp("Goose ACP", "goose", ["acp"])}>
-                            + Goose ACP
+                            <ProviderIcon name="goose" size={13} /> Goose ACP
                           </button>
                           <button className="secondary-btn" style={{ fontSize: 11 }} onClick={() => handlePresetAcp("Antigravity ACP", "agy", ["acp"])}>
-                            + Antigravity ACP
+                            <ProviderIcon name="gemini" size={13} /> Antigravity ACP
                           </button>
                         </div>
 

@@ -147,38 +147,137 @@ export function RacoreLogo({ size = 16 }: { size?: number }) {
   );
 }
 
+const MONO_ICONS = new Set([
+  "openai",
+  "anthropic",
+  "ollama",
+  "openrouter",
+  "cursor",
+  "groq",
+  "xai",
+  "goose",
+]);
+
+export function resolveProviderIcon(hint: string): {
+  key: string;
+  src: string;
+  mono: boolean;
+} | null {
+  const h = hint.toLowerCase();
+  const map: [string, string[]][] = [
+    ["codex", ["codex"]],
+    ["claude", ["claude"]],
+    ["anthropic", ["anthropic"]],
+    ["openai", ["openai", "gpt-4", "gpt-3", "o1", "o3", "o4"]],
+    ["gemini", ["gemini", "antigravity", "agy", "google"]],
+    ["ollama", ["ollama", "qwen", "llama", "coder:"]],
+    ["openrouter", ["openrouter"]],
+    ["cursor", ["cursor"]],
+    ["deepseek", ["deepseek"]],
+    ["mistral", ["mistral"]],
+    ["meta", ["meta", "llama"]],
+    ["groq", ["groq"]],
+    ["xai", ["xai", "grok"]],
+    ["goose", ["goose"]],
+  ];
+  for (const [key, needles] of map) {
+    if (needles.some((n) => h.includes(n))) {
+      return {
+        key,
+        src: `/icons/providers/${key}.svg`,
+        mono: MONO_ICONS.has(key),
+      };
+    }
+  }
+  return null;
+}
+
+export function ProviderIcon({
+  name,
+  size = 15,
+}: {
+  name: string;
+  size?: number;
+}) {
+  const info = resolveProviderIcon(name);
+  if (!info) {
+    return (
+      <span
+        style={{
+          display: "inline-flex",
+          alignItems: "center",
+          justifyContent: "center",
+          width: size,
+          height: size,
+          borderRadius: 4,
+          background: "rgba(139,92,246,0.2)",
+          color: "#a78bfa",
+          fontSize: Math.max(8, size * 0.52),
+          fontWeight: 700,
+          fontFamily: "var(--font-mono)",
+          flexShrink: 0,
+        }}
+      >
+        AI
+      </span>
+    );
+  }
+  return (
+    <img
+      src={info.src}
+      alt={info.key}
+      width={size}
+      height={size}
+      style={{
+        width: size,
+        height: size,
+        objectFit: "contain",
+        flexShrink: 0,
+        filter: info.mono ? "invert(1) brightness(0.92)" : undefined,
+      }}
+    />
+  );
+}
+
 export function AgentBadgeIcon({ agent }: { agent: string }) {
-  const map: Record<string, { bg: string; fg: string; label: string }> = {
-    claude: { bg: "rgba(217,119,87,0.18)", fg: "#e08b6f", label: "CL" },
-    codex: { bg: "rgba(16,163,127,0.18)", fg: "#34d399", label: "CX" },
-    antigravity: { bg: "rgba(79,156,249,0.2)", fg: "#60a5fa", label: "AG" },
-    goose: { bg: "rgba(197,134,192,0.2)", fg: "#c586c0", label: "GS" },
-    cursor: { bg: "rgba(255,255,255,0.12)", fg: "#e6e6e6", label: "CR" },
-    racore: { bg: "rgba(139,92,246,0.2)", fg: "#a78bfa", label: "RC" },
-  };
-  const cfg = map[agent.toLowerCase()] ?? {
-    bg: "rgba(161,161,161,0.15)",
-    fg: "#a1a1a1",
-    label: "AI",
-  };
+  const info = resolveProviderIcon(agent);
+  if (info) {
+    return (
+      <span
+        style={{
+          display: "inline-flex",
+          alignItems: "center",
+          justifyContent: "center",
+          width: 22,
+          height: 22,
+          borderRadius: 6,
+          background: "rgba(255,255,255,0.06)",
+          border: "1px solid var(--border-subtle)",
+          flexShrink: 0,
+        }}
+      >
+        <ProviderIcon name={agent} size={14} />
+      </span>
+    );
+  }
   return (
     <span
       style={{
         display: "inline-flex",
         alignItems: "center",
         justifyContent: "center",
-        width: 20,
-        height: 20,
-        borderRadius: 5,
-        background: cfg.bg,
-        color: cfg.fg,
+        width: 22,
+        height: 22,
+        borderRadius: 6,
+        background: "rgba(139,92,246,0.18)",
+        color: "#a78bfa",
         fontSize: 9,
         fontWeight: 700,
         fontFamily: "var(--font-mono)",
         flexShrink: 0,
       }}
     >
-      {cfg.label}
+      RC
     </span>
   );
 }

@@ -12,7 +12,7 @@ import {
   Loader2,
   Folder,
 } from "lucide-react";
-import { AgentBadgeIcon, RacoreLogo } from "../lib/icons";
+import { AgentBadgeIcon, ProviderIcon, RacoreLogo } from "../lib/icons";
 import { useIdeStore } from "../store/useIdeStore";
 import type { AiMode } from "../types/ide";
 import { StreamDetails } from "./StreamDetails";
@@ -278,7 +278,7 @@ export function CodexMode() {
                 >
                   {msg.role === "assistant" && msg.backendLabel && (
                     <div className="ai-msg-meta" style={{ marginBottom: 6 }}>
-                      <Sparkles size={11} />
+                      <ProviderIcon name={msg.backendLabel} size={14} />
                       <span>{msg.backendLabel}</span>
                       <span>· {msg.createdAt}</span>
                     </div>
