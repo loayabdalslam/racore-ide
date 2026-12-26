@@ -28,22 +28,22 @@ Unify **API models**, **Local LLMs (Ollama / LM Studio)**, **CLI Coding Agents**
 
 ## 📸 Screenshots
 
-> *Visual preview mockups of Racore++'s three core modes (`IDE`, `ROLX`, and `System Canvas`).*
+> *Real screenshots captured directly from Racore++ running at `1440×900`.*
 
 ### 1. IDE Mode — Cursor Dark Modern Workbench
 Tabbed Monaco editor, real vector file icons, VS Code/Cursor-style Git panel, Dual-Mode Terminal (`Command` / `Agentic`), and real-time streaming AI Composer.
 
-![Racore++ IDE Mode](docs/screenshots/ide-mode.jpg)
+![Racore++ IDE Mode](docs/screenshots/ide-mode.png)
 
 ### 2. ROLX Mode — Focused Chat + Live Browser Preview
 Pinned projects, collapsible grouped sessions (`Project` / `AI` / `Time` / `Name`), inline rename, official AI provider icons, dynamic model switcher, Thinking Level control, rich RTL-aware Markdown rendering, and a built-in split-pane live browser preview.
 
-![Racore++ ROLX Mode](docs/screenshots/rolx-mode.jpg)
+![Racore++ ROLX Mode](docs/screenshots/rolx-mode.png)
 
 ### 3. System Architecture Canvas — Visual Peer Review
 Interactive pannable/zoomable repository graph with labeled dependency edges, drill-down Folder Canvas (files & functions), test-case indicators, Git evolution timeline, and per-node peer review status.
 
-![Racore++ System Canvas Mode](docs/screenshots/canvas-mode.jpg)
+![Racore++ System Canvas Mode](docs/screenshots/canvas-mode.png)
 
 ---
 
