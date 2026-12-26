@@ -13,6 +13,7 @@ import { SettingsModal } from "./components/SettingsModal";
 import { PermissionModal } from "./components/PermissionModal";
 import { CodexMode } from "./components/CodexMode";
 import { CanvasMode } from "./components/CanvasMode";
+import { GorkbotMode } from "./components/GorkbotMode";
 import { isTauri, pollWorkspaceChanges } from "./lib/tauri";
 import { useIdeStore } from "./store/useIdeStore";
 import type { AiStreamEvent } from "./types/ide";
@@ -140,6 +141,8 @@ export default function App() {
         <CodexMode />
       ) : appMode === "canvas" ? (
         <CanvasMode />
+      ) : appMode === "gorkbot" ? (
+        <GorkbotMode />
       ) : (
         <main className="ide-main">
           <ActivityBar />

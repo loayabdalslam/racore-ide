@@ -332,20 +332,21 @@ pub async fn run_acp_prompt_stream(
         };
 
         let mut sess = match existing {
-            Some(mut s) if matches!(s.child.try_wait(), Ok(None)) => {
-                emit_stream(
-                    &app,
-                    &request_id,
-                    "status",
-                    format!("Reusing ACP session: {}", s.session_id),
-                    Some(command.clone()),
-                    start.elapsed().as_millis(),
-                );
-                s
-            }
-            Some(mut dead) => {
-                let _ = dead.child.kill();
-                spawn_persistent_acp(&app, &request_id, &command, &args, &cwd, start)?
+            Some(mut s) => {
+                if matches!(s.child.try_wait(), Ok(None)) {
+                    emit_stream(
+                        &app,
+                        &request_id,
+                        "status",
+                        format!("Reusing ACP session: {}", s.session_id),
+                        Some(command.clone()),
+                        start.elapsed().as_millis(),
+                    );
+                    s
+                } else {
+                    let _ = s.child.kill();
+                    spawn_persistent_acp(&app, &request_id, &command, &args, &cwd, start)?
+                }
             }
             None => spawn_persistent_acp(&app, &request_id, &command, &args, &cwd, start)?,
         };

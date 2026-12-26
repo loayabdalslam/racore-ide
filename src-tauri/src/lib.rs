@@ -2,6 +2,7 @@ mod ai;
 mod canvas;
 mod fs_ops;
 mod git_ops;
+mod gorkbot;
 mod sessions;
 mod skills;
 mod terminal;
@@ -53,6 +54,10 @@ pub fn run() {
             skills::create_custom_skill,
             updater::check_github_update,
             watcher::poll_workspace_changes,
+            gorkbot::load_gorkbot_files,
+            gorkbot::save_gorkbot_file,
+            gorkbot::append_gorkbot_log,
+            gorkbot::run_gorkbot_heartbeat,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Racore++ IDE");

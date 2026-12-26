@@ -7,6 +7,7 @@ import {
   Puzzle,
   Settings,
   Terminal,
+  Zap,
 } from "lucide-react";
 import { useIdeStore } from "../store/useIdeStore";
 
@@ -14,6 +15,8 @@ export function ActivityBar() {
   const {
     sidebarOpen,
     sidebarView,
+    appMode,
+    setAppMode,
     toggleSidebar,
     toggleBottomPanel,
     setSettingsOpen,
@@ -74,6 +77,14 @@ export function ActivityBar() {
           title="Skills Marketplace"
         >
           <Puzzle size={19} strokeWidth={1.6} />
+        </button>
+        <button
+          className={`activity-btn ${appMode === "gorkbot" ? "active" : ""}`}
+          onClick={() => setAppMode("gorkbot")}
+          title="GorkBot — Proactive Self-Improving Agent Mode"
+          style={{ color: "#c586c0" }}
+        >
+          <Zap size={19} strokeWidth={1.8} />
         </button>
       </div>
 
