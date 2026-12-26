@@ -1,8 +1,10 @@
 use crate::ai::emit_stream;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
+use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Write};
-use std::process::{Command, Stdio};
+use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
+use std::sync::{Mutex, OnceLock};
 use std::time::Instant;
 use tauri::AppHandle;
 
@@ -17,6 +19,158 @@ pub struct AcpTestResult {
     pub message: String,
 }
 
+struct PersistentAcp {
+    child: Child,
+    stdin: ChildStdin,
+    reader: BufReader<ChildStdout>,
+    session_id: String,
+    next_id: i64,
+}
+
+fn acp_pool() -> &'static Mutex<HashMap<String, PersistentAcp>> {
+    static POOL: OnceLock<Mutex<HashMap<String, PersistentAcp>>> = OnceLock::new();
+    POOL.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+pub fn reset_acp_session(session_key: Option<String>) {
+    let mut guard = match acp_pool().lock() {
+        Ok(g) => g,
+        Err(e) => e.into_inner(),
+    };
+    if let Some(key) = session_key {
+        if let Some(mut sess) = guard.remove(&key) {
+            let _ = sess.child.kill();
+        }
+    } else {
+        for (_, mut sess) in guard.drain() {
+            let _ = sess.child.kill();
+        }
+    }
+}
+
+fn send_json(stdin: &mut ChildStdin, msg: Value) -> Result<(), String> {
+    let line = format!("{}\n", serde_json::to_string(&msg).map_err(|e| e.to_string())?);
+    stdin.write_all(line.as_bytes()).map_err(|e| e.to_string())?;
+    stdin.flush().map_err(|e| e.to_string())
+}
+
+fn spawn_persistent_acp(
+    app: &AppHandle,
+    request_id: &str,
+    command: &str,
+    args: &[String],
+    cwd: &str,
+    start: Instant,
+) -> Result<PersistentAcp, String> {
+    emit_stream(
+        app,
+        request_id,
+        "status",
+        format!("Starting persistent ACP session: {} {}", command, args.join(" ")),
+        Some(command.to_string()),
+        start.elapsed().as_millis(),
+    );
+
+    let mut child = Command::new(command)
+        .args(args)
+        .current_dir(cwd)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|e| format!("Failed to spawn ACP server '{}': {}", command, e))?;
+
+    let mut stdin = child
+        .stdin
+        .take()
+        .ok_or_else(|| "Failed to open ACP stdin".to_string())?;
+    let stdout = child
+        .stdout
+        .take()
+        .ok_or_else(|| "Failed to open ACP stdout".to_string())?;
+    let mut reader = BufReader::new(stdout);
+
+    // 1. initialize
+    send_json(
+        &mut stdin,
+        json!({
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "initialize",
+            "params": {
+                "protocolVersion": 1,
+                "clientCapabilities": {
+                    "fs": { "readTextFile": true, "writeTextFile": true },
+                    "terminal": true
+                }
+            }
+        }),
+    )?;
+
+    let mut line = String::new();
+    loop {
+        line.clear();
+        let n = reader.read_line(&mut line).map_err(|e| e.to_string())?;
+        if n == 0 {
+            break;
+        }
+        if let Ok(val) = serde_json::from_str::<Value>(line.trim()) {
+            if val.get("id").and_then(|v| v.as_i64()) == Some(1) {
+                if let Some(err) = val.get("error") {
+                    let _ = child.kill();
+                    return Err(format!("ACP initialize error: {}", err));
+                }
+                emit_stream(app, request_id, "status", "ACP initialized (reusable)", None, start.elapsed().as_millis());
+                break;
+            }
+        }
+    }
+
+    // 2. session/new (only ONCE per conversation!)
+    send_json(
+        &mut stdin,
+        json!({
+            "jsonrpc": "2.0",
+            "id": 2,
+            "method": "session/new",
+            "params": { "cwd": cwd, "mcpServers": [] }
+        }),
+    )?;
+
+    let mut session_id = "default".to_string();
+    loop {
+        line.clear();
+        let n = reader.read_line(&mut line).map_err(|e| e.to_string())?;
+        if n == 0 {
+            break;
+        }
+        if let Ok(val) = serde_json::from_str::<Value>(line.trim()) {
+            if val.get("id").and_then(|v| v.as_i64()) == Some(2) {
+                if let Some(sid) = val["result"]["sessionId"].as_str() {
+                    session_id = sid.to_string();
+                }
+                emit_stream(
+                    app,
+                    request_id,
+                    "status",
+                    format!("ACP session ready: {}", session_id),
+                    None,
+                    start.elapsed().as_millis(),
+                );
+                break;
+            }
+        }
+    }
+
+    Ok(PersistentAcp {
+        child,
+        stdin,
+        reader,
+        session_id,
+        next_id: 3,
+    })
+}
+
 /// Tests an ACP (Agent Client Protocol) script/server or HTTP endpoint live from inside Racore++.
 pub async fn test_acp_connection(
     command: String,
@@ -26,7 +180,6 @@ pub async fn test_acp_connection(
     tokio::task::spawn_blocking(move || {
         let start = Instant::now();
 
-        // Check if user passed an HTTP/WS URL instead of stdio command
         if command.starts_with("http://") || command.starts_with("https://") {
             let rt = tokio::runtime::Handle::current();
             let resp = rt.block_on(async {
@@ -159,11 +312,12 @@ pub async fn test_acp_connection(
     .map_err(|e| e.to_string())?
 }
 
-/// Runs a single ACP (Agent Client Protocol) JSON-RPC 2.0 session turn over stdio
-/// with real-time streaming for status, thinking, tool calls, tool results, and text chunks.
+/// Runs an ACP prompt while reusing the same persistent ACP process and session_id
+/// across turns for the same `session_key` so full conversation state is preserved.
 pub async fn run_acp_prompt_stream(
     app: AppHandle,
     request_id: String,
+    session_key: String,
     command: String,
     args: Vec<String>,
     cwd: String,
@@ -171,121 +325,59 @@ pub async fn run_acp_prompt_stream(
     start: Instant,
 ) -> Result<String, String> {
     tokio::task::spawn_blocking(move || {
-        emit_stream(
-            &app,
-            &request_id,
-            "status",
-            format!("Starting ACP server: {} {}", command, args.join(" ")),
-            Some(command.clone()),
-            start.elapsed().as_millis(),
-        );
-
-        let mut child = Command::new(&command)
-            .args(&args)
-            .current_dir(&cwd)
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()
-            .map_err(|e| format!("Failed to spawn ACP server '{}': {}", command, e))?;
-
-        let mut stdin = child
-            .stdin
-            .take()
-            .ok_or_else(|| "Failed to open ACP stdin".to_string())?;
-        let stdout = child
-            .stdout
-            .take()
-            .ok_or_else(|| "Failed to open ACP stdout".to_string())?;
-        let mut reader = BufReader::new(stdout);
-
-        let send = |stdin: &mut std::process::ChildStdin, msg: Value| -> Result<(), String> {
-            let line = format!("{}\n", serde_json::to_string(&msg).map_err(|e| e.to_string())?);
-            stdin.write_all(line.as_bytes()).map_err(|e| e.to_string())?;
-            stdin.flush().map_err(|e| e.to_string())
+        // Take existing session out of pool if alive
+        let existing = {
+            let mut guard = acp_pool().lock().unwrap_or_else(|e| e.into_inner());
+            guard.remove(&session_key)
         };
 
-        send(
-            &mut stdin,
+        let mut sess = match existing {
+            Some(mut s) if matches!(s.child.try_wait(), Ok(None)) => {
+                emit_stream(
+                    &app,
+                    &request_id,
+                    "status",
+                    format!("Reusing ACP session: {}", s.session_id),
+                    Some(command.clone()),
+                    start.elapsed().as_millis(),
+                );
+                s
+            }
+            Some(mut dead) => {
+                let _ = dead.child.kill();
+                spawn_persistent_acp(&app, &request_id, &command, &args, &cwd, start)?
+            }
+            None => spawn_persistent_acp(&app, &request_id, &command, &args, &cwd, start)?,
+        };
+
+        let msg_id = sess.next_id;
+        sess.next_id += 1;
+
+        if let Err(e) = send_json(
+            &mut sess.stdin,
             json!({
                 "jsonrpc": "2.0",
-                "id": 1,
-                "method": "initialize",
-                "params": {
-                    "protocolVersion": 1,
-                    "clientCapabilities": {
-                        "fs": { "readTextFile": true, "writeTextFile": true },
-                        "terminal": true
-                    }
-                }
-            }),
-        )?;
-
-        let mut session_id = "default".to_string();
-        let mut line = String::new();
-        loop {
-            line.clear();
-            let n = reader.read_line(&mut line).map_err(|e| e.to_string())?;
-            if n == 0 {
-                break;
-            }
-            if let Ok(val) = serde_json::from_str::<Value>(line.trim()) {
-                if val.get("id").and_then(|v| v.as_i64()) == Some(1) {
-                    if let Some(err) = val.get("error") {
-                        let _ = child.kill();
-                        return Err(format!("ACP initialize error: {}", err));
-                    }
-                    emit_stream(&app, &request_id, "status", "ACP initialized", None, start.elapsed().as_millis());
-                    break;
-                }
-            }
-        }
-
-        send(
-            &mut stdin,
-            json!({
-                "jsonrpc": "2.0",
-                "id": 2,
-                "method": "session/new",
-                "params": { "cwd": cwd, "mcpServers": [] }
-            }),
-        )?;
-
-        loop {
-            line.clear();
-            let n = reader.read_line(&mut line).map_err(|e| e.to_string())?;
-            if n == 0 {
-                break;
-            }
-            if let Ok(val) = serde_json::from_str::<Value>(line.trim()) {
-                if val.get("id").and_then(|v| v.as_i64()) == Some(2) {
-                    if let Some(sid) = val["result"]["sessionId"].as_str() {
-                        session_id = sid.to_string();
-                    }
-                    emit_stream(&app, &request_id, "status", format!("ACP session created: {}", session_id), None, start.elapsed().as_millis());
-                    break;
-                }
-            }
-        }
-
-        send(
-            &mut stdin,
-            json!({
-                "jsonrpc": "2.0",
-                "id": 3,
+                "id": msg_id,
                 "method": "session/prompt",
                 "params": {
-                    "sessionId": session_id,
+                    "sessionId": sess.session_id,
                     "prompt": [{ "type": "text", "text": prompt }]
                 }
             }),
-        )?;
+        ) {
+            let _ = sess.child.kill();
+            return Err(format!("ACP write failed (session dropped): {}", e));
+        }
 
         let mut collected = String::new();
+        let mut line = String::new();
+        let mut failed: Option<String> = None;
+
         loop {
             line.clear();
-            let n = reader.read_line(&mut line).map_err(|e| e.to_string())?;
+            let n = sess.reader.read_line(&mut line).map_err(|e| e.to_string())?;
             if n == 0 {
+                failed = Some("ACP process closed stdout unexpectedly.".to_string());
                 break;
             }
             let Ok(val) = serde_json::from_str::<Value>(line.trim()) else {
@@ -311,12 +403,10 @@ pub async fn run_acp_prompt_stream(
                     emit_stream(&app, &request_id, "text", text, None, start.elapsed().as_millis());
                 }
             }
-            if val.get("id").and_then(|v| v.as_i64()) == Some(3) {
+            if val.get("id").and_then(|v| v.as_i64()) == Some(msg_id) {
                 if let Some(err) = val.get("error") {
-                    let _ = child.kill();
-                    return Err(format!("ACP prompt error: {}", err));
-                }
-                if collected.is_empty() {
+                    failed = Some(format!("ACP prompt error: {}", err));
+                } else if collected.is_empty() {
                     if let Some(text) = val["result"]["text"].as_str() {
                         collected.push_str(text);
                         emit_stream(&app, &request_id, "text", text, None, start.elapsed().as_millis());
@@ -326,7 +416,18 @@ pub async fn run_acp_prompt_stream(
             }
         }
 
-        let _ = child.kill();
+        // Keep session alive in pool for the next turn!
+        if failed.is_none() && matches!(sess.child.try_wait(), Ok(None)) {
+            let mut guard = acp_pool().lock().unwrap_or_else(|e| e.into_inner());
+            guard.insert(session_key, sess);
+        } else {
+            let _ = sess.child.kill();
+        }
+
+        if let Some(err) = failed {
+            return Err(err);
+        }
+
         if collected.trim().is_empty() {
             Ok("ACP agent completed with no text output.".to_string())
         } else {

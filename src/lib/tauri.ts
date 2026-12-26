@@ -322,13 +322,24 @@ export async function loadLocalSession(path: string) {
 export async function saveRacoreSession(params: {
   id?: string;
   title: string;
+  agent?: string;
+  projectName?: string;
+  projectPath?: string;
   messages: { role: string; content: string }[];
 }) {
   return invoke<import("../types/ide").LoadedSession>("save_racore_session", {
     id: params.id ?? null,
     title: params.title,
+    agent: params.agent ?? "racore",
+    projectName: params.projectName ?? "General",
+    projectPath: params.projectPath ?? "",
     messages: params.messages,
   });
+}
+
+export async function resetAcpSession(sessionKey?: string) {
+  if (!isTauri()) return;
+  return invoke<void>("reset_acp_session", { sessionKey: sessionKey ?? null });
 }
 
 export async function deleteRacoreSession(path: string) {
@@ -384,6 +395,7 @@ export async function sendAiPrompt(params: {
   messages: { role: string; content: string }[];
   cwd: string;
   requestId?: string;
+  sessionKey?: string;
 }): Promise<string> {
   if (!isTauri()) {
     return "Racore++ browser preview: launch via `npm run tauri dev` to connect real Rust AI backends (API, Ollama Local, CLI agents, ACP).";

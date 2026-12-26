@@ -10,9 +10,9 @@ import {
   Check,
   Code2,
   Loader2,
-  MessageSquare,
+  Folder,
 } from "lucide-react";
-import { RacoreLogo } from "../lib/icons";
+import { AgentBadgeIcon, RacoreLogo } from "../lib/icons";
 import { useIdeStore } from "../store/useIdeStore";
 import type { AiMode } from "../types/ide";
 import { StreamDetails } from "./StreamDetails";
@@ -103,9 +103,24 @@ export function CodexMode() {
     ? workspaceRoot.split(/[/\\]/).filter(Boolean).pop()
     : "No project";
 
-  const filteredSessions = localSessions.filter((s) =>
-    s.title.toLowerCase().includes(filter.toLowerCase())
+  const filteredSessions = localSessions.filter(
+    (s) =>
+      s.title.toLowerCase().includes(filter.toLowerCase()) ||
+      (s.projectName || "General").toLowerCase().includes(filter.toLowerCase()) ||
+      s.agent.toLowerCase().includes(filter.toLowerCase())
   );
+
+  // Group sessions by project folder name
+  const groupedByProject = filteredSessions.reduce<Record<string, typeof filteredSessions>>(
+    (acc, sess) => {
+      const key = sess.projectName || "General";
+      if (!acc[key]) acc[key] = [];
+      acc[key].push(sess);
+      return acc;
+    },
+    {}
+  );
+  const projectNames = Object.keys(groupedByProject).sort();
 
   const handleSend = async () => {
     const text = prompt.trim();
@@ -131,40 +146,65 @@ export function CodexMode() {
         />
 
         <div className="codex-session-list">
-          {filteredSessions.length === 0 ? (
+          {projectNames.length === 0 ? (
             <div style={{ fontSize: 12, color: "var(--text-muted)", padding: "12px 6px" }}>
               No saved threads yet. Start a conversation on the right.
             </div>
           ) : (
-            filteredSessions.map((sess) => {
-              const active = activeSessionId === sess.id;
-              return (
+            projectNames.map((proj) => (
+              <div key={proj} style={{ marginBottom: 10 }}>
                 <div
-                  key={sess.id}
-                  className={`codex-session-item ${active ? "active" : ""}`}
-                  onClick={() => openImportedSession(sess.path)}
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 6,
+                    padding: "4px 6px",
+                    fontSize: 10.5,
+                    fontWeight: 600,
+                    textTransform: "uppercase",
+                    letterSpacing: "0.05em",
+                    color: "var(--text-muted)",
+                  }}
                 >
-                  <MessageSquare size={13} style={{ flexShrink: 0, opacity: 0.7 }} />
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div className="codex-session-title">{sess.title}</div>
-                    <div className="codex-session-meta">
-                      {sess.messageCount} msgs · {sess.updatedAt}
-                    </div>
-                  </div>
-                  <button
-                    className="tab-close"
-                    style={{ width: 18, height: 18 }}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      deleteSession(sess.path);
-                    }}
-                    title="Delete thread"
-                  >
-                    <Trash2 size={11} />
-                  </button>
+                  <Folder size={11} color="var(--accent-blue)" />
+                  <span style={{ flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                    {proj}
+                  </span>
+                  <span style={{ fontSize: 10, opacity: 0.7 }}>
+                    {groupedByProject[proj].length}
+                  </span>
                 </div>
-              );
-            })
+                {groupedByProject[proj].map((sess) => {
+                  const active = activeSessionId === sess.id;
+                  return (
+                    <div
+                      key={sess.id}
+                      className={`codex-session-item ${active ? "active" : ""}`}
+                      onClick={() => openImportedSession(sess.path)}
+                    >
+                      <AgentBadgeIcon agent={sess.agent} />
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div className="codex-session-title">{sess.title}</div>
+                        <div className="codex-session-meta">
+                          {proj} · {sess.messageCount} msgs · {sess.updatedAt}
+                        </div>
+                      </div>
+                      <button
+                        className="tab-close"
+                        style={{ width: 18, height: 18 }}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          deleteSession(sess.path);
+                        }}
+                        title="Delete thread"
+                      >
+                        <Trash2 size={11} />
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            ))
           )}
         </div>
 

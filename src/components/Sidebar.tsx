@@ -363,7 +363,7 @@ export function Sidebar() {
                       )}
                     </div>
                     <div className="search-result-line">
-                      {sess.messageCount} msgs · {sess.updatedAt}
+                      {sess.projectName || "General"} · {sess.messageCount} msgs · {sess.updatedAt}
                     </div>
                   </div>
                 </div>

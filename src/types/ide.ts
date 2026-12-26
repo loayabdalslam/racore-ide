@@ -175,6 +175,8 @@ export interface ImportedSessionSummary {
   title: string;
   preview: string;
   path: string;
+  projectName: string;
+  projectPath: string;
   updatedAt: string;
   messageCount: number;
   editable: boolean;
@@ -185,6 +187,8 @@ export interface LoadedSession {
   agent: string;
   title: string;
   path: string;
+  projectName: string;
+  projectPath: string;
   messages: { role: string; content: string }[];
 }
 

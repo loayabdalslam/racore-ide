@@ -207,6 +207,11 @@ pub async fn test_acp_connection(
 }
 
 #[tauri::command]
+pub fn reset_acp_session(session_key: Option<String>) {
+    acp_client::reset_acp_session(session_key);
+}
+
+#[tauri::command]
 pub async fn send_ai_prompt(
     app: AppHandle,
     profile: AiBackendProfile,
@@ -214,6 +219,7 @@ pub async fn send_ai_prompt(
     messages: Vec<ChatMessagePayload>,
     cwd: String,
     request_id: Option<String>,
+    session_key: Option<String>,
 ) -> Result<String, String> {
     let rid = request_id.unwrap_or_else(|| format!("req-{}", chrono::Utc::now().timestamp_millis()));
     let start = std::time::Instant::now();
@@ -266,7 +272,10 @@ pub async fn send_ai_prompt(
                 .last()
                 .map(|m| m.content.clone())
                 .unwrap_or_default();
-            acp_client::run_acp_prompt_stream(app.clone(), rid.clone(), profile.command, profile.args, cwd, prompt, start).await
+            let skey = session_key
+                .filter(|s| !s.is_empty())
+                .unwrap_or_else(|| format!("{}::{}::{}", profile.id, profile.command, cwd));
+            acp_client::run_acp_prompt_stream(app.clone(), rid.clone(), skey, profile.command, profile.args, cwd, prompt, start).await
         }
         other => Err(format!("Unsupported AI backend kind: {}", other)),
     };

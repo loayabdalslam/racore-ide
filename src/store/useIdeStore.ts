@@ -498,6 +498,12 @@ export const useIdeStore = create<IdeState>((set, get) => ({
         idx === arr.length - 1 ? `${m.content}${contextBlock}` : m.content,
     }));
 
+    const sessionKey =
+      get().activeSessionId ?? `sess-${Date.now()}-${uid()}`;
+    if (!get().activeSessionId) {
+      set({ activeSessionId: sessionKey });
+    }
+
     try {
       const reply = await api.sendAiPrompt({
         profile,
@@ -505,6 +511,7 @@ export const useIdeStore = create<IdeState>((set, get) => ({
         messages: payloadMessages,
         cwd: workspaceRoot || ".",
         requestId,
+        sessionKey,
       });
       set((s) => ({
         aiLoading: false,
@@ -585,12 +592,17 @@ export const useIdeStore = create<IdeState>((set, get) => ({
     }));
   },
 
-  clearChat: () =>
+  clearChat: () => {
+    const oldKey = get().activeSessionId;
+    if (oldKey) {
+      api.resetAcpSession(oldKey).catch(() => {});
+    }
     set({
       aiMessages: [],
       activeSessionId: null,
       activeSessionTitle: "Untitled Session",
-    }),
+    });
+  },
 
   applyCodeToActiveTab: (code: string) => {
     const { activeTabPath } = get();
@@ -627,10 +639,31 @@ export const useIdeStore = create<IdeState>((set, get) => ({
   saveCurrentSession: async (title?: string) => {
     const msgs = get().aiMessages;
     if (msgs.length === 0) return;
+    const root = get().workspaceRoot;
+    const projectName = root
+      ? root.split(/[/\\]/).filter(Boolean).pop() || "General"
+      : "General";
+    const profile =
+      get().aiConfig.profiles.find((p) => p.id === get().aiConfig.activeProfileId) ??
+      get().aiConfig.profiles[0];
+    const agentTag = profile
+      ? profile.name.toLowerCase().includes("claude")
+        ? "claude"
+        : profile.name.toLowerCase().includes("codex")
+          ? "codex"
+          : profile.name.toLowerCase().includes("antigravity")
+            ? "antigravity"
+            : profile.name.toLowerCase().includes("goose")
+              ? "goose"
+              : profile.kind
+      : "racore";
     const saved = await api
       .saveRacoreSession({
         id: get().activeSessionId ?? undefined,
         title: title ?? get().activeSessionTitle,
+        agent: agentTag,
+        projectName,
+        projectPath: root,
         messages: msgs.map((m) => ({ role: m.role, content: m.content })),
       })
       .catch(() => null);

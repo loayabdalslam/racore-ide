@@ -42,6 +42,7 @@ pub fn run() {
             ai::detect_cli_agents,
             ai::fetch_local_models,
             ai::test_acp_connection,
+            ai::reset_acp_session,
             ai::send_ai_prompt,
             sessions::scan_local_sessions,
             sessions::load_local_session,

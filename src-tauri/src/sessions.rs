@@ -10,6 +10,8 @@ pub struct ImportedSessionSummary {
     pub title: String,
     pub preview: String,
     pub path: String,
+    pub project_name: String,
+    pub project_path: String,
     pub updated_at: String,
     pub message_count: usize,
     pub editable: bool,
@@ -29,6 +31,10 @@ pub struct LoadedSession {
     pub agent: String,
     pub title: String,
     pub path: String,
+    #[serde(default)]
+    pub project_name: String,
+    #[serde(default)]
+    pub project_path: String,
     pub messages: Vec<SessionMessage>,
 }
 
@@ -131,10 +137,12 @@ pub fn scan_local_sessions() -> Vec<ImportedSessionSummary> {
                             .unwrap_or_default();
                         all.push(ImportedSessionSummary {
                             id: sess.id,
-                            agent: "racore".to_string(),
+                            agent: if sess.agent.is_empty() { "racore".to_string() } else { sess.agent },
                             title: sess.title,
                             preview,
                             path: p.to_string_lossy().to_string(),
+                            project_name: if sess.project_name.is_empty() { "General".to_string() } else { sess.project_name },
+                            project_path: sess.project_path,
                             updated_at: file_mtime_str(&p),
                             message_count: sess.messages.len(),
                             editable: true,
@@ -185,6 +193,8 @@ pub fn load_local_session(path: String) -> Result<LoadedSession, String> {
         agent: agent.to_string(),
         title,
         path,
+        project_name: "General".to_string(),
+        project_path: String::new(),
         messages,
     })
 }
@@ -193,6 +203,9 @@ pub fn load_local_session(path: String) -> Result<LoadedSession, String> {
 pub fn save_racore_session(
     id: Option<String>,
     title: String,
+    agent: Option<String>,
+    project_name: Option<String>,
+    project_path: Option<String>,
     messages: Vec<SessionMessage>,
 ) -> Result<LoadedSession, String> {
     let dir = racore_sessions_dir();
@@ -206,9 +219,11 @@ pub fn save_racore_session(
     let path = dir.join(format!("{}.json", safe_id));
     let session = LoadedSession {
         id: safe_id,
-        agent: "racore".to_string(),
+        agent: agent.unwrap_or_else(|| "racore".to_string()),
         title,
         path: path.to_string_lossy().to_string(),
+        project_name: project_name.unwrap_or_else(|| "General".to_string()),
+        project_path: project_path.unwrap_or_default(),
         messages,
     };
     let json = serde_json::to_string_pretty(&session).map_err(|e| e.to_string())?;
